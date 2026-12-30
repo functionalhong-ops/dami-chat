@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#2aabee" />
-<meta name="build-version" content="20261230-6" />
+<meta name="build-version" content="20261230-7" />
 <title>담이랑 채팅</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg?v=2" type="image/svg+xml" />
@@ -111,6 +111,7 @@
   .theirs .bubble{background:var(--bubble-in);color:var(--bubble-in-text,#000);border-bottom-left-radius:calc(var(--bubble-radius,16px)/2.7)}
   .bubble.media{padding:4px;overflow:hidden}
   .bubble img,.bubble video{display:block;max-width:100%;max-height:320px;border-radius:12px}
+  .bubble video{width:240px;aspect-ratio:4/3;object-fit:cover;background:#000}
   .bubble .caption{padding:6px 8px 4px}
   .meta{font-size:11px;margin-left:8px;white-space:nowrap}
   .mine .meta{color:var(--meta-out)} .theirs .meta{color:var(--meta-in)}
@@ -640,12 +641,23 @@ function isEmojiOnly(text){
   const s = text.replace(/[\s️]/g,"");
   return s && /^[\p{Extended_Pictographic}\p{Emoji_Presentation}]+$/u.test(s) && [...s].length<=6;
 }
-async function mediaUrl(path){
-  if (signedUrlCache.has(path)) return signedUrlCache.get(path);
+async function mediaUrl(path, forceFresh){
+  const cached = signedUrlCache.get(path);
+  if (!forceFresh && cached && cached.expiresAt > Date.now()) return cached.url;
   const { data } = await sb.storage.from("chat-media").createSignedUrl(path, 3600);
   const url = data ? data.signedUrl : null;
-  if (url) signedUrlCache.set(path, url);
+  // 만료 10분 전에 미리 새로 받는다 (오래 켜두면 동영상이 깨지던 문제)
+  if (url) signedUrlCache.set(path, { url, expiresAt: Date.now() + 50 * 60 * 1000 });
   return url;
+}
+// 미디어 로드 실패 시 새 서명 URL로 한 번 다시 시도
+function retryMediaOnce(el, path, isVideo){
+  el.addEventListener("error", async ()=>{
+    if (el.dataset.retried) return;
+    el.dataset.retried = "1";
+    const fresh = await mediaUrl(path, true);
+    if (fresh) el.src = isVideo ? fresh + "#t=0.1" : fresh;
+  }, { once: true });
 }
 
 // 여러 이벤트가 몰려도 한 프레임에 한 번만 다시 그린다.
@@ -751,12 +763,25 @@ async function render(){
     const path = holder.dataset.media;
     if (!path) continue;
     const preserved = preservedMedia.get(path);
-    if (preserved) { holder.appendChild(preserved); continue; }
+    if (preserved) {
+      holder.appendChild(preserved);
+      const cached = signedUrlCache.get(path);
+      if (!cached || cached.expiresAt <= Date.now()) {
+        const fresh = await mediaUrl(path, true);
+        if (seq !== renderSeq) return;
+        if (fresh) {
+          preserved.dataset.retried = "";
+          preserved.src = holder.dataset.kind === "video" ? fresh + "#t=0.1" : fresh;
+        }
+      }
+      continue;
+    }
     const url = await mediaUrl(path);
     if (seq !== renderSeq) return; // 더 새 렌더가 화면을 맡았다
     if (!url) { holder.textContent = "파일을 불러오지 못했어요"; continue; }
     if (holder.dataset.kind === "photo") {
       holder.innerHTML = `<img src="${url}" alt="사진" decoding="async" />`;
+      retryMediaOnce(holder.querySelector("img"), path, false);
       holder.querySelector("img").onclick = (e)=>{
         e.stopPropagation();
         const m = messages.find((x)=>x.media_path===path);
@@ -764,6 +789,11 @@ async function render(){
       };
     } else {
       holder.innerHTML = `<span style="position:relative;display:block"><video src="${url}#t=0.1" muted playsinline preload="metadata" style="background:#000"></video><span class="play-badge"><i>▶</i></span></span>`;
+      const videoEl = holder.querySelector("video");
+      retryMediaOnce(videoEl, path, true);
+      videoEl.addEventListener("loadedmetadata", ()=>{
+        if (videoEl.currentTime === 0) { try { videoEl.currentTime = 0.1; } catch {} }
+      });
       holder.querySelector("span").onclick = (e)=>{
         e.stopPropagation();
         const m = messages.find((x)=>x.media_path===path);
