@@ -1,4 +1,4 @@
-// 담이랑 채팅 서비스워커 — 푸시알림 수신/클릭 처리 (v3: 화면은 항상 네트워크 우선)
+// 담이랑 채팅 서비스워커 — 푸시알림 수신/클릭 처리 (v4: 화면 보고 있으면 알림 안 띄움)
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
@@ -30,7 +30,21 @@ self.addEventListener("push", (event) => {
     renotify: true,
     data: { url: data.url || "./" },
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
+        // 채팅 화면을 보고 있으면 푸시알림을 띄우지 않는다.
+        const viewing = clients.some(
+          (c) => c.visibilityState === "visible" || c.focused,
+        );
+        if (viewing) {
+          clients.forEach((c) => c.postMessage({ type: "push-suppressed" }));
+          return undefined;
+        }
+        return self.registration.showNotification(title, options);
+      }),
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {

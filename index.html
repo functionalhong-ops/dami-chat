@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#2aabee" />
-<meta name="build-version" content="20261230-4" />
+<meta name="build-version" content="20261230-5" />
 <title>담이랑 채팅</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg?v=2" type="image/svg+xml" />
@@ -76,6 +76,10 @@
   #dimOverlay{background:#000;opacity:0}
   #messages{position:relative}
   #messages{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
+  #newMsgPill{position:absolute;left:0;right:0;margin:0 auto;width:fit-content;max-width:86%;bottom:16px;display:flex;align-items:center;gap:8px;background:var(--header);color:var(--nav-text,var(--text));border-radius:999px;padding:6px 14px 6px 6px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:14px;animation:sdin .2s ease-out both;z-index:5}
+  #newMsgPill .msg-avatar{width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0}
+  #newMsgPill .msg-avatar-fallback{width:32px;height:32px;border-radius:50%;color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  #newMsgPill span.preview{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #scrollDown{position:absolute;left:50%;margin-left:-22px;bottom:16px;width:44px;height:44px;border-radius:50%;background:var(--header);color:var(--nav-text,var(--text));font-size:20px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;animation:sdin .2s ease-out both}
   @keyframes sdin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
   @keyframes bubblein{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
@@ -259,6 +263,7 @@
       <div class="mwrap" id="mwrap"></div>
     </div>
     <button type="button" id="scrollDown" class="hidden" aria-label="맨 아래로 이동">⌄</button>
+    <button type="button" id="newMsgPill" class="hidden" aria-label="새 메시지 보기"></button>
   </div>
 
   <div id="notice" class="hidden"><div class="nwrap"><span id="noticeText"></span><button type="button" id="noticeClose" aria-label="알림 닫기">✕</button></div></div>
@@ -431,6 +436,7 @@ let me = null;            // 'junhyeok' | 'dami'
 let messages = [];
 let channel = null;
 let partnerOnlineAt = 0;
+let partnerVisibleAt = 0;
 let partnerTypingUntil = 0;
 let selectedId = null;
 let pendingFile = null;
@@ -560,6 +566,7 @@ function subscribe(){
       const near = isNearBottom();
       await render();
       if (m.sender === me || near) scrollBottom(true, true);
+      else if (!m.deleted_at) showNewMsgPill(m);
       markRead();
     })
     .on("postgres_changes", { event:"UPDATE", schema:"public", table:"chat_messages" }, async (payload)=>{
@@ -594,13 +601,22 @@ function subscribe(){
       if (payload.payload.slot !== me) { await loadAvatars(); await render(); }
     })
     .on("broadcast", { event:"here" }, (payload)=>{
-      if (payload.payload.slot !== me) { partnerOnlineAt = Date.now(); updateStatus(); }
+      if (payload.payload.slot !== me) {
+        partnerOnlineAt = Date.now();
+        if (payload.payload.visible) partnerVisibleAt = Date.now();
+        else partnerVisibleAt = 0;
+        updateStatus();
+      }
     })
     .subscribe((status)=>{
       if (status === "SUBSCRIBED") {
-        const beat = ()=>channel.send({ type:"broadcast", event:"here", payload:{ slot:me } });
+        const beat = ()=>channel.send({ type:"broadcast", event:"here",
+          payload:{ slot:me, visible: document.visibilityState === "visible" } });
         beat();
-        setInterval(beat, 15000);
+        setInterval(beat, 10000);
+        document.addEventListener("visibilitychange", beat);
+        window.addEventListener("focus", beat);
+        window.addEventListener("blur", beat);
       }
     });
 }
@@ -821,13 +837,31 @@ function scrollBottom(force, smooth){
     el.scrollTop = el.scrollHeight;
   }
   $("scrollDown").classList.add("hidden");
+  $("newMsgPill").classList.add("hidden");
 }
 $("scrollDown").onclick = ()=>scrollBottom(true, true);
+function showNewMsgPill(m){
+  const preview = m.kind === "photo" ? (m.body ? "📷 " + m.body : "📷 사진")
+    : m.kind === "video" ? (m.body ? "🎬 " + m.body : "🎬 동영상")
+    : (m.body || "");
+  const pill = $("newMsgPill");
+  pill.innerHTML = avatarHtml(partnerSlot(), "msg") +
+    `<span class="preview">${esc(preview)}</span><span aria-hidden="true">⌄</span>`;
+  pill.setAttribute("aria-label", "새 메시지: " + preview + ". 눌러서 맨 아래로 이동");
+  pill.classList.remove("hidden");
+  $("scrollDown").classList.add("hidden");
+}
+$("newMsgPill").onclick = ()=>{
+  $("newMsgPill").classList.add("hidden");
+  scrollBottom(true, true);
+};
 $("messages").addEventListener("scroll", ()=>{
   const el = $("messages");
   const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
   nearBottomState = distance < 160;
-  $("scrollDown").classList.toggle("hidden", distance <= 240);
+  if (distance < 160) $("newMsgPill").classList.add("hidden");
+  $("scrollDown").classList.toggle("hidden",
+    distance <= 240 || !$("newMsgPill").classList.contains("hidden"));
 });
 // 사진이 늦게 로드되거나 키보드로 영역이 줄어도 맨 아래에 붙어 있게
 if (typeof ResizeObserver !== "undefined") {
@@ -1658,6 +1692,8 @@ $("pushToggleBtn").onclick = async ()=>{
   if (sub) disablePush(); else enablePush();
 };
 function notifyPartner(preview){
+  // 상대가 지금 채팅 화면을 보고 있으면 푸시알림을 보내지 않는다.
+  if (Date.now() - partnerVisibleAt < 20000) return;
   // Edge Function이 상대 구독으로 푸시를 보낸다. 실패해도 채팅에는 영향 없음.
   sb.functions.invoke("send-push", { body: { preview } }).catch(()=>{});
 }
