@@ -1,10 +1,17 @@
-// 담이랑 채팅 서비스워커 — 푸시알림 수신/클릭 처리 (v2: 알림 클릭 시 맨 아래로)
+// 담이랑 채팅 서비스워커 — 푸시알림 수신/클릭 처리 (v3: 화면은 항상 네트워크 우선)
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
+});
+
+// 화면(HTML)은 캐시된 옛 버전이 남지 않게 항상 네트워크에서 먼저 가져온다
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode === "navigate") {
+    event.respondWith(fetch(event.request, { cache: "no-store" }).catch(() => fetch(event.request)));
+  }
 });
 
 self.addEventListener("push", (event) => {

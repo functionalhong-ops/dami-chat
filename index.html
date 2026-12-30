@@ -834,6 +834,23 @@ window.addEventListener("focus", ()=>{
   }
 });
 window.addEventListener("pageshow", (e)=>{ if (e.persisted) enterFromNotification(); });
+// 새 버전이 배포되면 캐시된 옛 화면 대신 스스로 새로고침한다
+const BUILD_VERSION = document.querySelector('meta[name="build-version"]')?.content;
+let updateCheckedAt = 0;
+async function checkForUpdate(){
+  if (!BUILD_VERSION || Date.now() - updateCheckedAt < 60_000) return;
+  updateCheckedAt = Date.now();
+  try {
+    const res = await fetch("./?update-check=" + Date.now(), { cache: "no-store" });
+    const html = await res.text();
+    const latest = html.match(/name="build-version" content="([^"]+)"/)?.[1];
+    if (latest && latest !== BUILD_VERSION) location.reload();
+  } catch { /* 오프라인이면 다음 기회에 */ }
+}
+checkForUpdate();
+document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) checkForUpdate(); });
+window.addEventListener("focus", checkForUpdate);
+
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", (e)=>{
     if (e.data && e.data.type === "notification-click") enterFromNotification();
@@ -1475,7 +1492,7 @@ function urlBase64ToUint8Array(base64String){
 }
 async function swRegistration(){
   if (!("serviceWorker" in navigator)) return null;
-  try { return await navigator.serviceWorker.register("sw.js"); } catch { return null; }
+  try { return await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }); } catch { return null; }
 }
 function pushSupported(){
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
