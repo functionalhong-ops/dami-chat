@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#2aabee" />
-<meta name="build-version" content="20261230-5" />
+<meta name="build-version" content="20261230-6" />
 <title>담이랑 채팅</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg?v=2" type="image/svg+xml" />
@@ -76,9 +76,7 @@
   #dimOverlay{background:#000;opacity:0}
   #messages{position:relative}
   #messages{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
-  #newMsgPill{position:absolute;left:0;right:0;margin:0 auto;width:fit-content;max-width:86%;bottom:16px;display:flex;align-items:center;gap:8px;background:var(--header);color:var(--nav-text,var(--text));border-radius:999px;padding:6px 14px 6px 6px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:14px;animation:sdin .2s ease-out both;z-index:5}
-  #newMsgPill .msg-avatar{width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0}
-  #newMsgPill .msg-avatar-fallback{width:32px;height:32px;border-radius:50%;color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  #newMsgPill{position:absolute;left:0;right:0;margin:0 auto;width:fit-content;max-width:86%;bottom:16px;display:flex;align-items:center;gap:6px;background:var(--header);color:var(--nav-text,var(--text));border-radius:999px;padding:10px 16px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:14px;animation:sdin .2s ease-out both;z-index:5}
   #newMsgPill span.preview{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #scrollDown{position:absolute;left:50%;margin-left:-22px;bottom:16px;width:44px;height:44px;border-radius:50%;background:var(--header);color:var(--nav-text,var(--text));font-size:20px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;animation:sdin .2s ease-out both}
   @keyframes sdin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
@@ -845,7 +843,7 @@ function showNewMsgPill(m){
     : m.kind === "video" ? (m.body ? "🎬 " + m.body : "🎬 동영상")
     : (m.body || "");
   const pill = $("newMsgPill");
-  pill.innerHTML = avatarHtml(partnerSlot(), "msg") +
+  pill.innerHTML =
     `<span class="preview">${esc(preview)}</span><span aria-hidden="true">⌄</span>`;
   pill.setAttribute("aria-label", "새 메시지: " + preview + ". 눌러서 맨 아래로 이동");
   pill.classList.remove("hidden");
