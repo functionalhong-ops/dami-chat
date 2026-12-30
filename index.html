@@ -53,7 +53,7 @@
   .field:focus{border-color:var(--accent)}
   .rules{display:grid;grid-template-columns:1fr 1fr;gap:6px;list-style:none;padding:0;margin:12px 0 0;font-size:14px;color:var(--dim)}
   .rules li.ok{color:#16a34a}
-  .primary{width:100%;background:var(--accent);color:#fff;font-weight:700;font-size:16px;border-radius:12px;padding:14px;margin-top:20px}
+  .primary{width:100%;background:var(--accent);color:var(--on-accent,#fff);font-weight:700;font-size:16px;border-radius:12px;padding:14px;margin-top:20px}
   .primary:disabled{opacity:.5}
   .err{color:#ef4444;font-size:14px;font-weight:500;margin-top:12px}
   .hint{color:var(--dim);font-size:12px;text-align:center;margin-top:12px;line-height:1.5}
@@ -68,6 +68,9 @@
   .days{background:rgba(42,171,238,.1);color:var(--accent);font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}
   .iconbtn{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:20px;flex-shrink:0}
   #messagesWrap{position:relative;flex:1;min-height:0;display:flex}
+  #patternOverlay,#dimOverlay{position:absolute;inset:0;pointer-events:none}
+  #dimOverlay{background:#000;opacity:0}
+  #messages{position:relative}
   #messages{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
   #scrollDown{position:absolute;right:16px;bottom:16px;width:44px;height:44px;border-radius:50%;background:var(--surface);color:var(--dim);font-size:20px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;animation:sdin .2s ease-out both}
   @keyframes sdin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
@@ -93,10 +96,10 @@
   .msg{display:flex;flex-direction:column;margin-top:4px}
   .msg.mine{align-items:flex-end}
   .msg.theirs{align-items:flex-start}
-  .bubble{max-width:82%;box-shadow:0 1px 2px rgba(0,0,0,.12);border-radius:16px;padding:8px 12px;font-size:15px;line-height:1.35;white-space:pre-wrap;word-break:break-word}
+  .bubble{max-width:82%;box-shadow:0 1px 2px rgba(0,0,0,.12);border-radius:var(--bubble-radius,16px);padding:8px 12px;font-size:var(--bubble-font,15px);line-height:1.35;white-space:pre-wrap;word-break:break-word}
   @media(min-width:640px){.bubble{max-width:70%}}
-  .mine .bubble{background:var(--bubble-out);border-bottom-right-radius:6px}
-  .theirs .bubble{background:var(--bubble-in);border-bottom-left-radius:6px}
+  .mine .bubble{background:var(--bubble-out);color:var(--bubble-out-text,#000);border-bottom-right-radius:calc(var(--bubble-radius,16px)/2.7)}
+  .theirs .bubble{background:var(--bubble-in);color:var(--bubble-in-text,#000);border-bottom-left-radius:calc(var(--bubble-radius,16px)/2.7)}
   .bubble.media{padding:4px;overflow:hidden}
   .bubble img,.bubble video{display:block;max-width:100%;max-height:320px;border-radius:12px}
   .bubble .caption{padding:6px 8px 4px}
@@ -120,8 +123,31 @@
   .iwrap{max-width:672px;margin:0 auto;display:flex;align-items:flex-end;gap:6px;padding:8px 10px}
   #text{flex:1;resize:none;border:1px solid var(--border);background:var(--bg);border-radius:24px;padding:10px 16px;font-size:16px;line-height:1.35;outline:none;max-height:120px;min-height:44px}
   #text:focus{border-color:var(--accent)}
-  #send{width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;font-size:18px;flex-shrink:0}
+  #send{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--on-accent,#fff);font-size:18px;flex-shrink:0}
   #send:disabled{opacity:.4}
+
+  /* 테마 꾸미기 */
+  .theme-preview{position:relative;overflow:hidden;border-radius:16px;padding:12px;margin-top:12px;display:flex;flex-direction:column;gap:6px}
+  .theme-preview .pv{max-width:75%;padding:8px 12px;box-shadow:0 1px 2px rgba(0,0,0,.12);font-size:var(--bubble-font,15px);border-radius:var(--bubble-radius,16px)}
+  .theme-preview .pv-in{align-self:flex-start;background:var(--bubble-in);color:var(--bubble-in-text,#000);border-bottom-left-radius:calc(var(--bubble-radius,16px)/2.7)}
+  .theme-preview .pv-out{align-self:flex-end;background:var(--bubble-out);color:var(--bubble-out-text,#000);border-bottom-right-radius:calc(var(--bubble-radius,16px)/2.7)}
+  .preset-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}
+  .preset{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid transparent;border-radius:12px;padding:6px}
+  .preset.sel{border-color:var(--accent)}
+  .preset .thumb{position:relative;display:block;width:100%;height:44px;border-radius:8px;overflow:hidden}
+  .preset .thumb i{position:absolute;width:24px;height:12px;border-radius:999px;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+  .preset .thumb .a{left:4px;top:6px}.preset .thumb .b{right:4px;bottom:6px}
+  .preset span{font-size:11px;color:var(--dim)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chipbtn{border:1px solid var(--border);background:var(--bg);color:var(--dim);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:500}
+  .chipbtn.sel{background:var(--accent);color:var(--on-accent,#fff);border-color:var(--accent)}
+  .color-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+  .color-field{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+  .color-field .swatch{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid var(--border);box-shadow:0 1px 3px rgba(0,0,0,.15);overflow:hidden}
+  .color-field input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .slider-row{display:block;margin-top:12px;font-size:14px;color:var(--dim)}
+  .slider-row .lab{display:flex;justify-content:space-between}
+  .slider-row input{width:100%;margin-top:4px;accent-color:var(--accent)}
 
   /* sheets */
   .overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:40}
@@ -193,6 +219,7 @@
   </header>
 
   <div id="messagesWrap" class="wallpaper">
+    <div id="patternOverlay"></div><div id="dimOverlay"></div>
     <div id="messages">
       <div class="mwrap" id="mwrap"></div>
     </div>
@@ -237,6 +264,39 @@
   <div class="sheet">
     <div class="head"><h2>설정</h2><button type="button" class="iconbtn" id="settingsClose" aria-label="설정 닫기">✕</button></div>
     <p class="sub" id="settingsInfo"></p>
+
+    <section aria-label="테마 꾸미기">
+      <p style="font-weight:700;font-size:14px;margin:20px 0 0">🎨 테마 꾸미기</p>
+      <p class="sub" style="margin-top:4px">내 화면에만 적용돼요. 상대 화면은 상대가 꾸민 대로 보여요.</p>
+      <div class="theme-preview" id="themePreview">
+        <span class="pv pv-in">오늘 뭐해? 💕</span>
+        <span class="pv pv-out">너 생각 중 ㅎㅎ</span>
+      </div>
+      <div class="preset-grid" id="presetGrid" role="group" aria-label="테마 고르기"></div>
+
+      <p style="font-weight:600;font-size:14px;margin:16px 0 0">배경 패턴</p>
+      <div class="chips" id="patternChips" role="group" aria-label="배경 패턴 고르기"></div>
+
+      <p style="font-weight:600;font-size:14px;margin:16px 0 0">색상 직접 고르기</p>
+      <div class="color-grid" id="colorGrid"></div>
+
+      <div style="display:flex;gap:8px;margin-top:16px">
+        <button type="button" id="photoBgBtn" style="flex:1;border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:14px;border-radius:12px;padding:10px">📷 내 사진으로 배경 바꾸기</button>
+        <button type="button" id="photoBgClear" class="hidden" style="border:1px solid var(--border);color:var(--dim);font-size:14px;border-radius:12px;padding:10px 14px">사진 지우기</button>
+      </div>
+      <input type="file" id="photoBgFile" accept="image/*" class="hidden" aria-label="배경 사진 고르기" />
+      <p class="err hidden" id="photoBgErr" role="alert"></p>
+
+      <label class="slider-row"><span class="lab"><span>배경 어둡게</span><span id="dimVal"></span></span>
+        <input type="range" id="dimRange" min="0" max="60" aria-label="배경 어둡게" /></label>
+      <label class="slider-row"><span class="lab"><span>말풍선 둥글기</span><span id="radiusVal"></span></span>
+        <input type="range" id="radiusRange" min="6" max="26" aria-label="말풍선 둥글기" /></label>
+      <label class="slider-row"><span class="lab"><span>글자 크기</span><span id="fontVal"></span></span>
+        <input type="range" id="fontRange" min="13" max="18" aria-label="글자 크기" /></label>
+
+      <button type="button" id="themeReset" style="width:100%;border:1px solid var(--border);color:var(--dim);font-size:14px;border-radius:12px;padding:10px;margin-top:16px">기본 테마로 되돌리기</button>
+    </section>
+
     <form id="pwForm" novalidate>
       <p style="font-weight:700;font-size:14px;margin:20px 0 0">비밀번호 바꾸기</p>
       <label for="newPw">새 비밀번호</label>
@@ -794,6 +854,157 @@ $("mediaSend").onclick = ()=>{
     kind, file, mediaUrl: url, caption, body: caption.trim() || null,
   }));
 };
+
+// ===== 테마 꾸미기 (내 화면에만 적용, 기기에 저장) =====
+const THEME_KEY = "dami-chat-theme";
+const DEFAULT_THEME = { presetId:"telegram", bg:null, bubbleOut:null, bubbleIn:null, accent:null, pattern:"dots", photo:null, dim:0, radius:16, fontSize:15 };
+const THEME_PRESETS = [
+  { id:"telegram", name:"텔레그램", bg:null, bubbleOut:null, bubbleIn:null, accent:null, pattern:"dots" },
+  { id:"kakao", name:"카톡 옐로우", bg:"#abc1d1", bubbleOut:"#fee500", bubbleIn:"#ffffff", accent:"#f7d900", pattern:"none" },
+  { id:"sakura", name:"벚꽃", bg:"linear-gradient(180deg,#ffe3ee,#ffd0e2)", bubbleOut:"#ff9ec4", bubbleIn:"#ffffff", accent:"#f06292", pattern:"hearts" },
+  { id:"night", name:"밤하늘", bg:"linear-gradient(180deg,#141e3c,#2b2a5e)", bubbleOut:"#6c5ce7", bubbleIn:"#232946", accent:"#8b7ff0", pattern:"stars" },
+  { id:"mint", name:"민트 소다", bg:"linear-gradient(180deg,#d8f7ee,#b5ecd9)", bubbleOut:"#3ec6a7", bubbleIn:"#ffffff", accent:"#12b886", pattern:"dots" },
+  { id:"peach", name:"복숭아", bg:"linear-gradient(180deg,#ffe8d6,#ffd8be)", bubbleOut:"#ffab7a", bubbleIn:"#ffffff", accent:"#f76707", pattern:"dots" },
+  { id:"lavender", name:"라벤더", bg:"linear-gradient(180deg,#e9e4ff,#d9d0ff)", bubbleOut:"#9775fa", bubbleIn:"#ffffff", accent:"#7048e8", pattern:"stars" },
+  { id:"mono", name:"모노 다크", bg:"#17181c", bubbleOut:"#3a3f4a", bubbleIn:"#24262d", accent:"#e8e8ea", pattern:"check" },
+  { id:"sky", name:"하늘", bg:"linear-gradient(180deg,#cfeeff,#a5dcff)", bubbleOut:"#4dabf7", bubbleIn:"#ffffff", accent:"#1971c2", pattern:"dots" },
+  { id:"strawberry", name:"딸기우유", bg:"#fff0f3", bubbleOut:"#ff8fab", bubbleIn:"#ffffff", accent:"#e64980", pattern:"hearts" },
+];
+let theme = (()=>{ try { return Object.assign({}, DEFAULT_THEME, JSON.parse(localStorage.getItem(THEME_KEY) || "{}")); } catch { return Object.assign({}, DEFAULT_THEME); } })();
+
+function contrastText(hex){
+  if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return null;
+  const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+  return (0.299*r+0.587*g+0.114*b)/255 > 0.62 ? "#1a1a1a" : "#ffffff";
+}
+function patternBackground(pattern, dark){
+  const c = dark ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.35)";
+  const svg = (path)=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'><path d='${path}' fill='${c}'/></svg>`)}")`;
+  if (pattern==="dots") return `radial-gradient(${c} 1.4px, transparent 1.5px)`;
+  if (pattern==="hearts") return svg("M14 22c-5-6-14-2-14 4 0 5 6 9 14 15 8-6 14-10 14-15 0-6-9-10-14-4z M42 44c-3-4-9-1-9 3 0 3 4 6 9 9 5-3 9-6 9-9 0-4-6-7-9-3z");
+  if (pattern==="stars") return svg("M14 6l2.2 5.4L22 12l-4.4 3.8L19 21.5 14 18.4l-5 3.1 1.4-5.7L6 12l5.8-.6z M42 34l1.6 4 4.2.4-3.2 2.8 1 4.1-3.6-2.2-3.6 2.2 1-4.1-3.2-2.8 4.2-.4z");
+  if (pattern==="check") return `repeating-linear-gradient(0deg, ${c} 0 1px, transparent 1px 28px), repeating-linear-gradient(90deg, ${c} 0 1px, transparent 1px 28px)`;
+  return "";
+}
+function applyTheme(){
+  const root = document.documentElement.style;
+  const set = (name, value)=>{ if (value) root.setProperty(name, value); else root.removeProperty(name); };
+  root.setProperty("--bubble-radius", theme.radius + "px");
+  root.setProperty("--bubble-font", theme.fontSize + "px");
+  set("--bubble-out", theme.bubbleOut);
+  set("--bubble-in", theme.bubbleIn);
+  set("--accent", theme.accent);
+  const outText = contrastText(theme.bubbleOut), inText = contrastText(theme.bubbleIn), accentText = contrastText(theme.accent);
+  set("--bubble-out-text", outText);
+  set("--bubble-in-text", inText);
+  set("--on-accent", accentText);
+  set("--meta-out", outText ? (outText==="#ffffff" ? "rgba(255,255,255,.75)" : "rgba(0,0,0,.45)") : null);
+  set("--meta-in", inText ? (inText==="#ffffff" ? "rgba(255,255,255,.65)" : "rgba(0,0,0,.4)") : null);
+  const wrap = $("messagesWrap");
+  if (theme.photo) {
+    wrap.style.background = "";
+    wrap.style.backgroundImage = `url(${theme.photo})`;
+    wrap.style.backgroundSize = "cover";
+    wrap.style.backgroundPosition = "center";
+  } else if (theme.bg) {
+    wrap.style.background = theme.bg;
+    wrap.style.backgroundImage = "";
+  } else {
+    wrap.style.background = "";
+    wrap.style.backgroundImage = "";
+  }
+  const dark = contrastText(theme.bg && theme.bg.startsWith("#") ? theme.bg : null) === "#ffffff"
+    || theme.presetId === "night" || theme.presetId === "mono";
+  const overlay = $("patternOverlay");
+  overlay.style.backgroundImage = (!theme.photo && theme.pattern !== "none") ? patternBackground(theme.pattern, dark) : "";
+  overlay.style.backgroundSize = theme.pattern === "dots" ? "26px 26px" : theme.pattern === "check" ? "auto" : "56px 56px";
+  $("dimOverlay").style.opacity = theme.dim / 100;
+  // 로그인 배경도 같은 테마로
+  const login = $("login");
+  if (theme.photo) { login.style.backgroundImage = `url(${theme.photo})`; login.style.backgroundSize = "cover"; login.style.backgroundPosition = "center"; }
+  else if (theme.bg) { login.style.background = theme.bg; login.style.backgroundImage = ""; }
+  else { login.style.background = ""; login.style.backgroundImage = ""; }
+  paintThemeUI();
+}
+function saveTheme(){
+  try { localStorage.setItem(THEME_KEY, JSON.stringify(theme)); }
+  catch { try { localStorage.setItem(THEME_KEY, JSON.stringify(Object.assign({}, theme, { photo:null }))); } catch {} }
+  applyTheme();
+}
+function patchTheme(p){ theme = Object.assign({}, theme, { presetId:"custom" }, p); saveTheme(); }
+
+function paintThemeUI(){
+  const preview = $("themePreview");
+  if (!preview) return;
+  if (theme.photo) { preview.style.backgroundImage = `url(${theme.photo})`; preview.style.backgroundSize = "cover"; preview.style.backgroundPosition = "center"; preview.style.background = ""; }
+  else if (theme.bg) { preview.style.background = theme.bg; preview.style.backgroundImage = ""; }
+  else { preview.style.background = "var(--chat-bg)"; preview.style.backgroundImage = ""; }
+  document.querySelectorAll("#presetGrid .preset").forEach((b)=>b.classList.toggle("sel", b.dataset.preset === theme.presetId));
+  document.querySelectorAll("#patternChips .chipbtn").forEach((b)=>b.classList.toggle("sel", b.dataset.pattern === theme.pattern));
+  $("photoBgClear").classList.toggle("hidden", !theme.photo);
+  $("dimRange").value = theme.dim; $("dimVal").textContent = theme.dim;
+  $("radiusRange").value = theme.radius; $("radiusVal").textContent = theme.radius;
+  $("fontRange").value = theme.fontSize; $("fontVal").textContent = theme.fontSize;
+  const fields = { bg:[theme.bg,"#a8c5a0"], bubbleOut:[theme.bubbleOut,"#effdde"], bubbleIn:[theme.bubbleIn,"#ffffff"], accent:[theme.accent,"#2aabee"] };
+  for (const [key,[value,fallback]] of Object.entries(fields)) {
+    const swatch = document.querySelector(`[data-swatch="${key}"]`);
+    const input = document.querySelector(`[data-color="${key}"]`);
+    if (swatch) swatch.style.background = value && value.startsWith("#") ? value : fallback;
+    if (input) input.value = value && value.startsWith("#") ? value : fallback;
+  }
+}
+$("presetGrid").innerHTML = THEME_PRESETS.map((p)=>`
+  <button type="button" class="preset" data-preset="${p.id}" aria-label="테마 ${p.name}">
+    <span class="thumb" style="background:${p.bg || "var(--chat-bg)"}">
+      <i class="a" style="background:${p.bubbleIn || "#ffffff"}"></i>
+      <i class="b" style="background:${p.bubbleOut || "#effdde"}"></i>
+    </span><span>${p.name}</span>
+  </button>`).join("");
+$("presetGrid").querySelectorAll(".preset").forEach((b)=>{
+  b.onclick = ()=>{
+    const p = THEME_PRESETS.find((x)=>x.id===b.dataset.preset);
+    theme = Object.assign({}, theme, { presetId:p.id, bg:p.bg, bubbleOut:p.bubbleOut, bubbleIn:p.bubbleIn, accent:p.accent, pattern:p.pattern, photo:null });
+    saveTheme();
+  };
+});
+$("patternChips").innerHTML = [["dots","도트"],["hearts","하트"],["stars","별"],["check","체크"],["none","없음"]]
+  .map(([id,name])=>`<button type="button" class="chipbtn" data-pattern="${id}">${name}</button>`).join("");
+$("patternChips").querySelectorAll(".chipbtn").forEach((b)=>{
+  b.onclick = ()=>patchTheme({ pattern: b.dataset.pattern });
+});
+$("colorGrid").innerHTML = [["bg","배경"],["bubbleOut","내 말풍선"],["bubbleIn","상대 말풍선"],["accent","포인트"]]
+  .map(([key,label])=>`<label class="color-field"><span class="swatch" data-swatch="${key}"><input type="color" data-color="${key}" aria-label="${label} 색 고르기" /></span>${label}</label>`).join("");
+$("colorGrid").querySelectorAll("[data-color]").forEach((input)=>{
+  input.addEventListener("input", ()=>{
+    const key = input.dataset.color;
+    patchTheme(key === "bg" ? { bg: input.value, photo: null } : { [key]: input.value });
+  });
+});
+$("photoBgBtn").onclick = ()=>$("photoBgFile").click();
+$("photoBgClear").onclick = ()=>patchTheme({ photo: null });
+$("photoBgFile").addEventListener("change", async (e)=>{
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const err = $("photoBgErr");
+  if (!file.type.startsWith("image/")) { err.textContent = "사진만 배경으로 쓸 수 있어요."; err.classList.remove("hidden"); return; }
+  try {
+    const blob = await compressImage(file);
+    const dataUrl = await new Promise((resolve, reject)=>{
+      const reader = new FileReader();
+      reader.onload = ()=>resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+    err.classList.add("hidden");
+    patchTheme({ photo: dataUrl });
+  } catch { err.textContent = "사진을 불러오지 못했어요."; err.classList.remove("hidden"); }
+});
+$("dimRange").addEventListener("input", (e)=>patchTheme({ dim: Number(e.target.value) }));
+$("radiusRange").addEventListener("input", (e)=>patchTheme({ radius: Number(e.target.value) }));
+$("fontRange").addEventListener("input", (e)=>patchTheme({ fontSize: Number(e.target.value) }));
+$("themeReset").onclick = ()=>{ theme = Object.assign({}, DEFAULT_THEME); saveTheme(); };
+applyTheme();
 
 // 설정
 $("settingsBtn").onclick = ()=>{
