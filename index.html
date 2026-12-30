@@ -74,7 +74,7 @@
   #dimOverlay{background:#000;opacity:0}
   #messages{position:relative}
   #messages{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
-  #scrollDown{position:absolute;right:16px;bottom:16px;width:44px;height:44px;border-radius:50%;background:var(--surface);color:var(--dim);font-size:20px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;animation:sdin .2s ease-out both}
+  #scrollDown{position:absolute;left:50%;margin-left:-22px;bottom:16px;width:44px;height:44px;border-radius:50%;background:var(--header);color:var(--nav-text,var(--text));font-size:20px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;animation:sdin .2s ease-out both}
   @keyframes sdin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
   @keyframes bubblein{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
   .msg.enter-mine{animation:bubblein .28s cubic-bezier(.2,.9,.3,1.2) both;transform-origin:bottom right}
@@ -124,8 +124,8 @@
   #emoji .ewrap{max-width:672px;margin:0 auto;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:8px 12px;max-height:224px;overflow-y:auto;overscroll-behavior:contain}
   @media(min-width:640px){#emoji .ewrap{grid-template-columns:repeat(10,1fr)}}
   #emoji button{height:44px;font-size:24px;border-radius:8px}
-  #inputbar{background:var(--header);padding-bottom:env(safe-area-inset-bottom)}
-  .iwrap{max-width:672px;margin:0 auto;display:flex;align-items:flex-end;gap:6px;padding:8px 10px}
+  #inputbar{background:var(--header)}
+  .iwrap{max-width:672px;margin:0 auto;display:flex;align-items:flex-end;gap:6px;padding:8px 10px 4px}
   #text{flex:1;resize:none;border:1px solid var(--input-border,var(--border));background:var(--input-bg,var(--bg));color:var(--input-text,var(--text));border-radius:24px;padding:10px 16px;font-size:16px;line-height:1.35;outline:none;max-height:120px;min-height:44px}
   #text:focus{border-color:var(--accent)}
   #text::placeholder{color:var(--nav-dim,var(--dim))}
@@ -272,6 +272,29 @@
       <button type="button" class="iconbtn" id="clipBtn" aria-label="사진·동영상 첨부">📎</button>
       <button type="button" id="send" aria-label="메시지 보내기" disabled>➤</button>
     </div>
+  </div>
+</div>
+
+<!-- 프로필 사진 크롭 -->
+<div id="cropOverlay" class="hidden" role="dialog" aria-label="프로필 사진 크롭"
+     style="position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px">
+  <p style="color:#fff;font-weight:700;font-size:16px;margin:0 0 4px">원하는 부분만 남겨요</p>
+  <p style="color:rgba(255,255,255,.6);font-size:14px;margin:0 0 16px">사진을 끌어서 위치를 맞추고, 확대해서 크기를 조절해요</p>
+  <div id="cropView" style="position:relative;width:300px;height:300px;border-radius:50%;overflow:hidden;touch-action:none;flex-shrink:0">
+    <img id="cropImg" alt="크롭할 프로필 사진" draggable="false"
+         style="position:absolute;max-width:none;user-select:none" />
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;width:100%;max-width:320px;margin-top:20px;color:#fff">
+    <span aria-hidden="true">－</span>
+    <input type="range" id="cropZoom" min="1" max="4" step="0.01" value="1"
+           aria-label="사진 확대" style="flex:1;accent-color:var(--accent)" />
+    <span aria-hidden="true">＋</span>
+  </div>
+  <div style="display:flex;gap:8px;width:100%;max-width:320px;margin-top:24px">
+    <button type="button" id="cropCancel"
+            style="flex:1;border-radius:12px;background:rgba(255,255,255,.15);color:#fff;font-weight:700;padding:12px 0;font-size:14px">취소</button>
+    <button type="button" id="cropConfirm"
+            style="flex:1;border-radius:12px;background:var(--accent);color:#fff;font-weight:700;padding:12px 0;font-size:14px">이대로 사용</button>
   </div>
 </div>
 
@@ -1104,29 +1127,104 @@ async function loadAvatars(){
     paintAvatars();
   } catch { /* 프로필을 못 불러와도 채팅은 계속 */ }
 }
-async function compressAvatar(file){
-  try {
-    const bitmap = await createImageBitmap(file);
-    const side = Math.min(bitmap.width, bitmap.height);
-    const canvas = document.createElement("canvas");
-    canvas.width = 512; canvas.height = 512;
-    canvas.getContext("2d").drawImage(bitmap, (bitmap.width-side)/2, (bitmap.height-side)/2, side, side, 0, 0, 512, 512);
-    const blob = await new Promise((r)=>canvas.toBlob(r, "image/jpeg", 0.85));
-    return blob || file;
-  } catch { return file; }
+async function cropAvatarBlob(file, crop){
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement("canvas");
+  canvas.width = 512; canvas.height = 512;
+  canvas.getContext("2d").drawImage(bitmap, crop.x, crop.y, crop.side, crop.side, 0, 0, 512, 512);
+  return (await new Promise((r)=>canvas.toBlob(r, "image/jpeg", 0.85))) || file;
 }
-$("avatarChangeBtn").onclick = ()=>$("avatarFile").click();
-$("avatarFile").addEventListener("change", async (e)=>{
-  const file = e.target.files[0];
-  e.target.value = "";
-  if (!file) return;
+// 프로필 사진 크롭 화면: 끌어서 위치, 슬라이더·핀치로 확대
+const CROP_VIEW = 300;
+let cropState = null;
+function openCropper(file){
+  const img = $("cropImg");
+  const url = URL.createObjectURL(file);
+  cropState = { file, url, natural:null, scale:1, x:0, y:0, pointers:new Map(), pinch:null };
+  $("cropZoom").value = "1";
+  img.onload = ()=>{
+    cropState.natural = { w: img.naturalWidth, h: img.naturalHeight };
+    const bs = CROP_VIEW / Math.min(img.naturalWidth, img.naturalHeight);
+    cropState.x = (CROP_VIEW - img.naturalWidth * bs) / 2;
+    cropState.y = (CROP_VIEW - img.naturalHeight * bs) / 2;
+    paintCrop();
+  };
+  img.src = url;
+  $("cropOverlay").classList.remove("hidden");
+}
+function closeCropper(){
+  if (cropState) URL.revokeObjectURL(cropState.url);
+  cropState = null;
+  $("cropOverlay").classList.add("hidden");
+}
+function cropBaseScale(){
+  return CROP_VIEW / Math.min(cropState.natural.w, cropState.natural.h);
+}
+function paintCrop(){
+  if (!cropState || !cropState.natural) return;
+  const s = cropBaseScale() * cropState.scale;
+  const img = $("cropImg");
+  img.style.width = cropState.natural.w * s + "px";
+  img.style.height = cropState.natural.h * s + "px";
+  img.style.left = cropState.x + "px";
+  img.style.top = cropState.y + "px";
+}
+function clampCrop(){
+  const s = cropBaseScale() * cropState.scale;
+  cropState.x = Math.min(0, Math.max(CROP_VIEW - cropState.natural.w * s, cropState.x));
+  cropState.y = Math.min(0, Math.max(CROP_VIEW - cropState.natural.h * s, cropState.y));
+}
+function applyCropScale(next){
+  if (!cropState || !cropState.natural) return;
+  const clamped = Math.min(4, Math.max(1, next));
+  const ratio = clamped / cropState.scale;
+  const c = CROP_VIEW / 2;
+  cropState.x = c - (c - cropState.x) * ratio;
+  cropState.y = c - (c - cropState.y) * ratio;
+  cropState.scale = clamped;
+  $("cropZoom").value = String(clamped);
+  clampCrop();
+  paintCrop();
+}
+$("cropZoom").addEventListener("input", (e)=>applyCropScale(Number(e.target.value)));
+$("cropCancel").onclick = closeCropper;
+$("cropView").addEventListener("pointerdown", (e)=>{
+  e.target.setPointerCapture(e.pointerId);
+  cropState.pointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+});
+$("cropView").addEventListener("pointermove", (e)=>{
+  if (!cropState || !cropState.natural) return;
+  const prev = cropState.pointers.get(e.pointerId);
+  if (!prev) return;
+  cropState.pointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if (cropState.pointers.size === 2) {
+    const [a, b] = [...cropState.pointers.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (cropState.pinch) applyCropScale(cropState.scale * (dist / cropState.pinch));
+    cropState.pinch = dist;
+  } else {
+    cropState.x += e.clientX - prev.x;
+    cropState.y += e.clientY - prev.y;
+    clampCrop();
+    paintCrop();
+  }
+});
+["pointerup","pointercancel"].forEach((ev)=>$("cropView").addEventListener(ev, (e)=>{
+  if (!cropState) return;
+  cropState.pointers.delete(e.pointerId);
+  if (cropState.pointers.size < 2) cropState.pinch = null;
+}));
+$("cropConfirm").onclick = async ()=>{
+  if (!cropState || !cropState.natural) return;
+  const { file } = cropState;
+  const s = cropBaseScale() * cropState.scale;
+  const crop = { x:-cropState.x / s, y:-cropState.y / s, side:CROP_VIEW / s };
+  closeCropper();
   const err = $("avatarErr");
-  if (!file.type.startsWith("image/")) { err.textContent = "사진만 프로필로 쓸 수 있어요."; err.classList.remove("hidden"); return; }
-  err.classList.add("hidden");
   const btn = $("avatarChangeBtn");
   btn.disabled = true; btn.textContent = "바꾸는 중…";
   try {
-    const blob = await compressAvatar(file);
+    const blob = await cropAvatarBlob(file, crop);
     const path = `profile/${me}-${Date.now()}.jpg`;
     const up = await sb.storage.from("chat-media").upload(path, blob, { contentType: "image/jpeg" });
     if (up.error) throw up.error;
@@ -1139,6 +1237,16 @@ $("avatarFile").addEventListener("change", async (e)=>{
   } finally {
     btn.disabled = false; btn.textContent = "📷 사진 바꾸기";
   }
+};
+$("avatarChangeBtn").onclick = ()=>$("avatarFile").click();
+$("avatarFile").addEventListener("change", async (e)=>{
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const err = $("avatarErr");
+  if (!file.type.startsWith("image/")) { err.textContent = "사진만 프로필로 쓸 수 있어요."; err.classList.remove("hidden"); return; }
+  err.classList.add("hidden");
+  openCropper(file);
 });
 $("avatarRemoveBtn").onclick = async ()=>{
   const err = $("avatarErr");
