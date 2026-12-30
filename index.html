@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#2aabee" />
+<title>담이랑 채팅</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💌</text></svg>" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+  :root{
+    --accent:#2aabee; --bg:#fff; --surface:#fff; --text:#000; --dim:#707579; --border:#e6e6e6;
+    --chat-bg:#a8c5a0; --pattern:rgba(255,255,255,.14);
+    --bubble-in:#fff; --bubble-out:#effdde; --meta-in:#a0acb6; --meta-out:#5dc853;
+    --header:#fff; --chip:rgba(60,90,60,.45); --online:#0acb6b;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0e1621; --surface:#17212b; --text:#fff; --dim:#7f91a4; --border:#101921;
+      --chat-bg:#0e1621; --pattern:rgba(255,255,255,.045);
+      --bubble-in:#182533; --bubble-out:#2b5278; --meta-in:#6d7f8f; --meta-out:#7db8e8;
+      --header:#17212b; --chip:rgba(23,33,43,.75);
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--text)}
+  button{font:inherit;cursor:pointer;background:none;border:none;color:inherit}
+  input,textarea{font:inherit;color:var(--text)}
+  .wallpaper{background-color:var(--chat-bg);background-image:radial-gradient(var(--pattern) 1.2px,transparent 1.3px),radial-gradient(var(--pattern) 1.2px,transparent 1.3px);background-size:26px 26px;background-position:0 0,13px 13px}
+  .hidden{display:none!important}
+
+  /* login */
+  #login{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{background:var(--surface);border-radius:24px;box-shadow:0 20px 50px rgba(0,0,0,.25);padding:24px;width:100%;max-width:420px}
+  .card h1{font-size:20px;margin:0}
+  .sub{color:var(--dim);font-size:14px;margin:2px 0 0}
+  .lock{width:48px;height:48px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+  .row{display:flex;align-items:center;gap:12px}
+  .slots{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+  .slot{border:2px solid var(--border);border-radius:16px;padding:16px;text-align:left}
+  .slot.sel{border-color:var(--accent);background:rgba(42,171,238,.08)}
+  .avatar{width:44px;height:44px;border-radius:50%;color:#fff;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .slot b{display:block;margin-top:8px;font-size:16px}
+  .slot span{font-size:12px;color:var(--dim)}
+  label{display:block;font-size:14px;font-weight:600;margin:16px 0 8px}
+  .field{width:100%;border:1px solid var(--border);background:var(--bg);border-radius:12px;padding:12px 16px;font-size:16px;outline:none}
+  .field:focus{border-color:var(--accent)}
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:6px;list-style:none;padding:0;margin:12px 0 0;font-size:14px;color:var(--dim)}
+  .rules li.ok{color:#16a34a}
+  .primary{width:100%;background:var(--accent);color:#fff;font-weight:700;font-size:16px;border-radius:12px;padding:14px;margin-top:20px}
+  .primary:disabled{opacity:.5}
+  .err{color:#ef4444;font-size:14px;font-weight:500;margin-top:12px}
+  .hint{color:var(--dim);font-size:12px;text-align:center;margin-top:12px;line-height:1.5}
+
+  /* chat */
+  #chat{display:flex;flex-direction:column;height:100dvh;background:var(--chat-bg)}
+  header{background:var(--header);box-shadow:0 1px 4px rgba(0,0,0,.08);padding-top:env(safe-area-inset-top)}
+  .hwrap{max-width:672px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 16px}
+  .hwrap .name{font-weight:700;font-size:16px;line-height:1.2}
+  .hwrap .status{font-size:13px;color:var(--dim);line-height:1.2}
+  .hwrap .status.typing{color:var(--accent)}
+  .days{background:rgba(42,171,238,.1);color:var(--accent);font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}
+  .iconbtn{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:20px;flex-shrink:0}
+  #messages{flex:1;overflow-y:auto;min-height:0}
+  .mwrap{max-width:672px;margin:0 auto;padding:12px;display:flex;flex-direction:column}
+  .datechip{align-self:center;background:var(--chip);color:#fff;font-size:13px;font-weight:500;border-radius:999px;padding:4px 12px;margin:12px 0}
+  .msg{display:flex;flex-direction:column;margin-top:4px}
+  .msg.mine{align-items:flex-end}
+  .msg.theirs{align-items:flex-start}
+  .bubble{max-width:82%;box-shadow:0 1px 2px rgba(0,0,0,.12);border-radius:16px;padding:8px 12px;font-size:15px;line-height:1.35;white-space:pre-wrap;word-break:break-word}
+  @media(min-width:640px){.bubble{max-width:70%}}
+  .mine .bubble{background:var(--bubble-out);border-bottom-right-radius:6px}
+  .theirs .bubble{background:var(--bubble-in);border-bottom-left-radius:6px}
+  .bubble.media{padding:4px;overflow:hidden}
+  .bubble img,.bubble video{display:block;max-width:100%;max-height:320px;border-radius:12px}
+  .bubble .caption{padding:6px 8px 4px}
+  .meta{font-size:11px;margin-left:8px;white-space:nowrap}
+  .mine .meta{color:var(--meta-out)} .theirs .meta{color:var(--meta-in)}
+  .bigemoji{font-size:60px;line-height:1.1;background:none!important;box-shadow:none!important;padding:0}
+  .deleted{font-style:italic;color:var(--dim);background:var(--bubble-in)!important}
+  .delbtn{margin-top:4px;background:var(--surface);color:#ef4444;font-size:13px;font-weight:500;border-radius:999px;padding:6px 12px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+  .empty{align-self:center;margin-top:64px;background:var(--chip);color:#fff;border-radius:16px;padding:16px 20px;font-size:14px;text-align:center;line-height:1.6;max-width:320px}
+  .typingbubble{background:var(--bubble-in);border-radius:16px;border-bottom-left-radius:6px;padding:12px 14px;display:flex;gap:4px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+  .typingbubble i{width:8px;height:8px;border-radius:50%;background:var(--dim);animation:tp 1.2s infinite}
+  .typingbubble i:nth-child(2){animation-delay:.15s}.typingbubble i:nth-child(3){animation-delay:.3s}
+  @keyframes tp{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-3px);opacity:1}}
+  #notice{background:var(--header);padding:8px 16px}
+  #notice .nwrap{max-width:672px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#ef4444;font-size:14px}
+  #emoji{background:var(--header)}
+  #emoji .ewrap{max-width:672px;margin:0 auto;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:8px 12px;max-height:224px;overflow-y:auto}
+  @media(min-width:640px){#emoji .ewrap{grid-template-columns:repeat(10,1fr)}}
+  #emoji button{height:44px;font-size:24px;border-radius:8px}
+  #inputbar{background:var(--header);padding-bottom:env(safe-area-inset-bottom)}
+  .iwrap{max-width:672px;margin:0 auto;display:flex;align-items:flex-end;gap:6px;padding:8px 10px}
+  #text{flex:1;resize:none;border:1px solid var(--border);background:var(--bg);border-radius:24px;padding:10px 16px;font-size:16px;line-height:1.35;outline:none;max-height:120px;min-height:44px}
+  #text:focus{border-color:var(--accent)}
+  #send{width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;font-size:18px;flex-shrink:0}
+  #send:disabled{opacity:.4}
+
+  /* sheets */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:40}
+  @media(min-width:640px){.overlay{align-items:center}}
+  .sheet{background:var(--surface);width:100%;max-width:448px;border-radius:24px 24px 0 0;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));max-height:92dvh;overflow-y:auto}
+  @media(min-width:640px){.sheet{border-radius:24px}}
+  .sheet h2{font-size:17px;margin:0}
+  .sheet .head{display:flex;justify-content:space-between;align-items:center}
+  .sheet img,.sheet video{width:100%;max-height:50dvh;object-fit:contain;border-radius:16px;margin-top:12px}
+  .danger{width:100%;border:1px solid #fecaca;color:#ef4444;font-weight:700;font-size:16px;border-radius:12px;padding:12px;margin-top:24px}
+  #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+  #lightbox img{max-width:100%;max-height:100%;object-fit:contain}
+</style>
+</head>
+<body>
+
+<!-- 로그인 -->
+<main id="login" class="wallpaper">
+  <div class="card">
+    <div class="row">
+      <div class="lock">🔒</div>
+      <div>
+        <h1>담이랑 채팅</h1>
+        <p class="sub">둘만 들어올 수 있는 채팅방이에요</p>
+      </div>
+    </div>
+    <p style="font-weight:600;font-size:14px;margin:24px 0 0">누구예요?</p>
+    <div class="slots">
+      <button type="button" class="slot" data-slot="junhyeok">
+        <span class="avatar" style="background:#7f8627">준</span>
+        <b>준혁</b><span>비밀번호로 들어가기</span>
+      </button>
+      <button type="button" class="slot" data-slot="dami">
+        <span class="avatar" style="background:#e17076">담</span>
+        <b>담이</b><span>비밀번호로 들어가기</span>
+      </button>
+    </div>
+    <form id="loginForm" class="hidden" novalidate>
+      <label id="pwLabel" for="pw">비밀번호</label>
+      <input id="pw" class="field" type="password" placeholder="비밀번호" autocomplete="current-password" />
+      <ul class="rules" id="rules">
+        <li data-rule="len">○ 8자 이상</li>
+        <li data-rule="alpha">○ 영문 포함</li>
+        <li data-rule="num">○ 숫자 포함</li>
+        <li data-rule="special">○ 특수기호 포함</li>
+      </ul>
+      <p class="err hidden" id="loginErr" role="alert"></p>
+      <button class="primary" id="loginBtn" type="submit">들어가기</button>
+      <p class="hint">처음이면 입력한 비밀번호로 계정이 만들어져요.<br/>비밀번호 조건: 8자 이상, 영문·숫자·특수기호 필수</p>
+    </form>
+  </div>
+</main>
+
+<!-- 채팅 -->
+<div id="chat" class="hidden">
+  <header>
+    <div class="hwrap">
+      <div style="position:relative;flex-shrink:0">
+        <span class="avatar" id="partnerAvatar">?</span>
+        <span id="onlineDot" class="hidden" style="position:absolute;bottom:0;right:0;width:14px;height:14px;border-radius:50%;background:var(--online);border:2px solid var(--header)"></span>
+      </div>
+      <div style="flex:1;min-width:0">
+        <div class="name" id="partnerName">채팅</div>
+        <div class="status" id="partnerStatus"></div>
+      </div>
+      <span class="days" id="days"></span>
+      <button type="button" class="iconbtn" id="settingsBtn" aria-label="설정 열기">⋮</button>
+    </div>
+  </header>
+
+  <div id="messages" class="wallpaper">
+    <div class="mwrap" id="mwrap"></div>
+  </div>
+
+  <div id="notice" class="hidden"><div class="nwrap"><span id="noticeText"></span><button type="button" id="noticeClose" aria-label="알림 닫기">✕</button></div></div>
+
+  <div id="emoji" class="hidden"><div class="ewrap" id="ewrap"></div></div>
+
+  <div id="inputbar">
+    <div class="iwrap">
+      <button type="button" class="iconbtn" id="emojiBtn" aria-label="이모티콘 열기">😊</button>
+      <textarea id="text" rows="1" placeholder="메시지" aria-label="메시지 입력"></textarea>
+      <input type="file" id="file" accept="image/*,video/*" class="hidden" aria-label="사진이나 동영상 고르기" />
+      <button type="button" class="iconbtn" id="clipBtn" aria-label="사진·동영상 첨부">📎</button>
+      <button type="button" id="send" aria-label="메시지 보내기" disabled>➤</button>
+    </div>
+  </div>
+</div>
+
+<!-- 파일 미리보기 -->
+<div id="mediaSheet" class="overlay hidden" role="dialog" aria-label="파일 보내기">
+  <div class="sheet">
+    <div class="head"><h2 id="mediaTitle">사진 보내기</h2><button type="button" class="iconbtn" id="mediaCancel" aria-label="취소">✕</button></div>
+    <div id="mediaPreview"></div>
+    <input id="caption" class="field" placeholder="캡션 추가 (선택)" aria-label="캡션 입력" style="margin-top:12px" />
+    <button type="button" class="primary" id="mediaSend">보내기</button>
+  </div>
+</div>
+
+<!-- 설정 -->
+<div id="settingsSheet" class="overlay hidden" role="dialog" aria-label="설정">
+  <div class="sheet">
+    <div class="head"><h2>설정</h2><button type="button" class="iconbtn" id="settingsClose" aria-label="설정 닫기">✕</button></div>
+    <p class="sub" id="settingsInfo"></p>
+    <form id="pwForm" novalidate>
+      <p style="font-weight:700;font-size:14px;margin:20px 0 0">비밀번호 바꾸기</p>
+      <label for="newPw">새 비밀번호</label>
+      <input id="newPw" class="field" type="password" autocomplete="new-password" />
+      <ul class="rules" id="newRules">
+        <li data-rule="len">○ 8자 이상</li>
+        <li data-rule="alpha">○ 영문 포함</li>
+        <li data-rule="num">○ 숫자 포함</li>
+        <li data-rule="special">○ 특수기호 포함</li>
+      </ul>
+      <p class="err hidden" id="pwErr" role="alert"></p>
+      <p class="hidden" id="pwDone" style="color:#16a34a;font-size:14px;font-weight:500;margin-top:12px">비밀번호를 바꿨어요.</p>
+      <button class="primary" type="submit">비밀번호 바꾸기</button>
+    </form>
+    <button type="button" class="danger" id="logoutBtn">로그아웃</button>
+  </div>
+</div>
+
+<button type="button" id="lightbox" class="hidden" aria-label="사진 닫기"><img id="lightboxImg" alt="크게 본 사진" /></button>
+
+<script>
+// ===== 설정 (Supabase 프로젝트: 운동 루틴과 같은 프로젝트 재사용) =====
+const SUPABASE_URL = "https://bplxpdwdcuwqhnlaveda.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cKjPtiq5cHOy5giZ6XvybQ_akH_TnF4"; // 공개용 publishable key
+const PEOPLE = {
+  junhyeok: { name: "준혁", email: "junhyeok@dami-chat.app", color: "#7f8627" },
+  dami: { name: "담이", email: "dami@dami-chat.app", color: "#e17076" },
+};
+const TOGETHER_SINCE = new Date(2023, 8, 11);
+const EMOJIS = ["😀","😁","😂","🤣","😊","😍","🥰","😘","😎","🤩","😴","🥺","😢","😭","😱","🤔","🙄","😤","🥳","🤗","👍","👎","👏","🙏","💪","🤝","✌️","🤟","👌","🫶","❤️","🧡","💛","💚","💙","💜","🖤","🤍","💖","💕","🔥","✨","🎉","🎂","🌸","🌙","⭐","☀️","🌧️","❄️","🍚","🍜","🍕","🍔","🍗","🍰","☕","🍺","🍓","🍑","🐶","🐱","🐰","🐻","🐼","🦊","🐷","🐸","🦁","🐯","⚽","🎮","🎧","📸","✈️","🚗","🏠","💤","💯","🆗"];
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (id) => document.getElementById(id);
+let me = null;            // 'junhyeok' | 'dami'
+let messages = [];
+let channel = null;
+let partnerOnlineAt = 0;
+let partnerTypingUntil = 0;
+let selectedId = null;
+let pendingFile = null;
+const signedUrlCache = new Map();
+
+const partnerSlot = () => (me === "junhyeok" ? "dami" : "junhyeok");
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function pwRules(pw){
+  return { len: pw.length>=8, alpha:/[A-Za-z]/.test(pw), num:/[0-9]/.test(pw), special:/[^A-Za-z0-9]/.test(pw) };
+}
+const pwValid = (pw) => Object.values(pwRules(pw)).every(Boolean);
+function paintRules(listEl, pw){
+  const r = pwRules(pw);
+  listEl.querySelectorAll("li").forEach((li)=>{
+    const ok = r[li.dataset.rule];
+    li.classList.toggle("ok", ok);
+    li.textContent = (ok ? "✓ " : "○ ") + li.textContent.slice(2);
+  });
+}
+function notice(msg){
+  $("noticeText").textContent = msg;
+  $("notice").classList.remove("hidden");
+}
+$("noticeClose").onclick = () => $("notice").classList.add("hidden");
+
+// ===== 로그인 =====
+let loginSlot = null;
+document.querySelectorAll(".slot").forEach((btn)=>{
+  btn.onclick = () => {
+    loginSlot = btn.dataset.slot;
+    document.querySelectorAll(".slot").forEach((b)=>b.classList.toggle("sel", b===btn));
+    $("pwLabel").textContent = PEOPLE[loginSlot].name + " 비밀번호";
+    $("loginForm").classList.remove("hidden");
+    $("loginErr").classList.add("hidden");
+    $("pw").focus();
+  };
+});
+$("pw").addEventListener("input", (e)=>paintRules($("rules"), e.target.value));
+
+$("loginForm").addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const err = $("loginErr");
+  err.classList.add("hidden");
+  if (!loginSlot) return;
+  const password = $("pw").value;
+  const email = PEOPLE[loginSlot].email;
+  $("loginBtn").disabled = true;
+  $("loginBtn").textContent = "확인 중…";
+  try {
+    // 먼저 로그인 시도, 계정이 없으면 비밀번호 조건 확인 후 가입
+    let { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) {
+      if (!pwValid(password)) throw new Error("비밀번호 조건을 모두 맞춰 주세요. (8자 이상, 영문·숫자·특수기호)");
+      const signUp = await sb.auth.signUp({ email, password });
+      if (signUp.error) throw new Error("비밀번호가 맞지 않아요.");
+      if (!signUp.data.session) {
+        const retry = await sb.auth.signInWithPassword({ email, password });
+        if (retry.error) throw new Error("가입은 됐는데 로그인이 안 돼요. Supabase에서 이메일 확인을 꺼 주세요. (README 참고)");
+      }
+    }
+    me = loginSlot;
+    localStorage.setItem("dami-chat-slot", me);
+    await enterChat();
+  } catch (ex) {
+    err.textContent = ex.message || "문제가 생겼어요.";
+    err.classList.remove("hidden");
+  } finally {
+    $("loginBtn").disabled = false;
+    $("loginBtn").textContent = "들어가기";
+  }
+});
+
+// ===== 채팅 진입 =====
+async function enterChat(){
+  $("login").classList.add("hidden");
+  $("chat").classList.remove("hidden");
+  const partner = PEOPLE[partnerSlot()];
+  $("partnerName").textContent = partner.name;
+  const av = $("partnerAvatar");
+  av.textContent = partner.name[0];
+  av.style.background = partner.color;
+  $("days").textContent = "함께한 지 " + (Math.floor((Date.now()-TOGETHER_SINCE)/86400000)+1) + "일";
+  await loadMessages();
+  subscribe();
+  scrollBottom(true);
+  markRead();
+  setInterval(updateStatus, 3000);
+  updateStatus();
+}
+
+async function loadMessages(){
+  const { data, error } = await sb.from("chat_messages").select("*").order("id",{ascending:false}).limit(100);
+  if (error) { notice("대화를 불러오지 못했어요. Supabase 설정(SQL 실행)을 확인해 주세요."); return; }
+  messages = data.reverse();
+  await render();
+}
+
+function subscribe(){
+  if (channel) sb.removeChannel(channel);
+  channel = sb.channel("dami-chat-room", { config:{ broadcast:{ self:false } } });
+  channel
+    .on("postgres_changes", { event:"INSERT", schema:"public", table:"chat_messages" }, async (payload)=>{
+      if (!messages.some((m)=>m.id===payload.new.id)) messages.push(payload.new);
+      await render();
+      scrollBottom(false);
+      markRead();
+    })
+    .on("postgres_changes", { event:"UPDATE", schema:"public", table:"chat_messages" }, async (payload)=>{
+      const i = messages.findIndex((m)=>m.id===payload.new.id);
+      if (i>=0) messages[i] = payload.new;
+      await render();
+    })
+    .on("broadcast", { event:"typing" }, (payload)=>{
+      if (payload.payload.slot !== me) { partnerTypingUntil = Date.now()+4000; partnerOnlineAt = Date.now(); updateStatus(); renderTyping(); }
+    })
+    .on("broadcast", { event:"here" }, (payload)=>{
+      if (payload.payload.slot !== me) { partnerOnlineAt = Date.now(); updateStatus(); }
+    })
+    .subscribe((status)=>{
+      if (status === "SUBSCRIBED") {
+        const beat = ()=>channel.send({ type:"broadcast", event:"here", payload:{ slot:me } });
+        beat();
+        setInterval(beat, 15000);
+      }
+    });
+}
+
+function updateStatus(){
+  const el = $("partnerStatus");
+  const online = Date.now() - partnerOnlineAt < 35000;
+  $("onlineDot").classList.toggle("hidden", !online);
+  if (Date.now() < partnerTypingUntil) { el.textContent = "입력 중…"; el.classList.add("typing"); }
+  else { el.textContent = online ? "온라인" : "오프라인"; el.classList.remove("typing"); }
+}
+
+// ===== 렌더링 =====
+function fmtTime(iso){ return new Date(iso).toLocaleTimeString("ko-KR",{hour:"numeric",minute:"2-digit",hour12:true}); }
+function fmtDate(iso){
+  const d = new Date(iso), t = new Date(), y = new Date(Date.now()-86400000);
+  const same = (a,b)=>a.toDateString()===b.toDateString();
+  if (same(d,t)) return "오늘";
+  if (same(d,y)) return "어제";
+  return d.toLocaleDateString("ko-KR",{month:"long",day:"numeric",weekday:"short"});
+}
+function isEmojiOnly(text){
+  const s = text.replace(/[\s️]/g,"");
+  return s && /^[\p{Extended_Pictographic}\p{Emoji_Presentation}]+$/u.test(s) && [...s].length<=6;
+}
+async function mediaUrl(path){
+  if (signedUrlCache.has(path)) return signedUrlCache.get(path);
+  const { data } = await sb.storage.from("chat-media").createSignedUrl(path, 3600);
+  const url = data ? data.signedUrl : null;
+  if (url) signedUrlCache.set(path, url);
+  return url;
+}
+
+async function render(){
+  const wrap = $("mwrap");
+  const nearBottom = isNearBottom();
+  let html = "";
+  if (messages.length === 0) html += '<div class="empty">아직 대화가 없어요.<br/>첫 메시지를 보내 보세요 💌</div>';
+  let prevDate = "";
+  for (const m of messages) {
+    const date = new Date(m.created_at).toDateString();
+    if (date !== prevDate) { html += `<div class="datechip">${fmtDate(m.created_at)}</div>`; prevDate = date; }
+    const mine = m.sender === me;
+    const meta = `<span class="meta">${fmtTime(m.created_at)}${mine && !m.deleted_at ? (m.read_at ? " ✓✓" : " ✓") : ""}</span>`;
+    html += `<div class="msg ${mine?"mine":"theirs"}">`;
+    if (m.deleted_at) {
+      html += `<div class="bubble deleted">삭제된 메시지예요</div>`;
+    } else if (m.kind === "text") {
+      const big = isEmojiOnly(m.body||"");
+      html += `<div class="bubble${big?" bigemoji":""}" data-id="${m.id}">${esc(m.body||"")}${meta}</div>`;
+    } else {
+      html += `<div class="bubble media" data-id="${m.id}"><span data-media="${esc(m.media_path||"")}" data-kind="${m.kind}"></span>${m.body?`<div class="caption">${esc(m.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
+    }
+    if (mine && selectedId === m.id && !m.deleted_at) {
+      html += `<button type="button" class="delbtn" data-del="${m.id}">🗑 이 메시지 지우기</button>`;
+    }
+    html += `</div>`;
+  }
+  html += `<div id="typingRow" class="msg theirs hidden"><div class="typingbubble"><i></i><i></i><i></i></div></div>`;
+  wrap.innerHTML = html;
+
+  // 미디어 서명 URL 채우기
+  for (const holder of wrap.querySelectorAll("[data-media]")) {
+    const path = holder.dataset.media;
+    if (!path) continue;
+    const url = await mediaUrl(path);
+    if (!url) { holder.textContent = "파일을 불러오지 못했어요"; continue; }
+    if (holder.dataset.kind === "photo") {
+      holder.innerHTML = `<img src="${url}" alt="사진" loading="lazy" />`;
+      holder.querySelector("img").onclick = (e)=>{ e.stopPropagation(); $("lightboxImg").src=url; $("lightbox").classList.remove("hidden"); };
+    } else {
+      holder.innerHTML = `<video src="${url}" controls playsinline preload="metadata"></video>`;
+    }
+  }
+  // 내 메시지 눌러서 삭제 메뉴
+  wrap.querySelectorAll(".bubble[data-id]").forEach((b)=>{
+    const m = messages.find((x)=>x.id===Number(b.dataset.id));
+    if (m && m.sender === me) b.onclick = ()=>{ selectedId = selectedId===m.id?null:m.id; render(); };
+  });
+  wrap.querySelectorAll("[data-del]").forEach((b)=>{
+    b.onclick = async ()=>{
+      const id = Number(b.dataset.del);
+      selectedId = null;
+      await sb.from("chat_messages").update({ deleted_at:new Date().toISOString(), body:null }).eq("id", id);
+    };
+  });
+  renderTyping();
+  if (nearBottom) scrollBottom(true);
+}
+function renderTyping(){
+  const row = $("typingRow");
+  if (row) row.classList.toggle("hidden", Date.now() >= partnerTypingUntil);
+}
+function isNearBottom(){
+  const el = $("messages");
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+}
+function scrollBottom(force){
+  const el = $("messages");
+  if (force || isNearBottom()) el.scrollTop = el.scrollHeight;
+}
+
+async function markRead(){
+  if (document.visibilityState !== "visible") return;
+  await sb.from("chat_messages").update({ read_at:new Date().toISOString() })
+    .eq("sender", partnerSlot()).is("read_at", null);
+}
+
+// ===== 보내기 =====
+const textEl = $("text");
+let lastTyping = 0;
+textEl.addEventListener("input", ()=>{
+  $("send").disabled = !textEl.value.trim();
+  textEl.style.height = "auto";
+  textEl.style.height = Math.min(textEl.scrollHeight,120)+"px";
+  const now = Date.now();
+  if (textEl.value && channel && now-lastTyping>2500) {
+    lastTyping = now;
+    channel.send({ type:"broadcast", event:"typing", payload:{ slot:me } });
+  }
+});
+textEl.addEventListener("keydown", (e)=>{
+  if (e.key==="Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); }
+});
+$("send").onclick = sendText;
+async function sendText(){
+  const body = textEl.value.trim();
+  if (!body) return;
+  textEl.value = "";
+  $("send").disabled = true;
+  textEl.style.height = "auto";
+  $("emoji").classList.add("hidden");
+  const { error } = await sb.from("chat_messages").insert({ sender:me, kind:"text", body });
+  if (error) { notice("메시지를 보내지 못했어요."); textEl.value = body; }
+}
+
+// 이모티콘
+$("ewrap").innerHTML = EMOJIS.map((e)=>`<button type="button" aria-label="이모티콘 ${e} 넣기">${e}</button>`).join("");
+$("ewrap").querySelectorAll("button").forEach((b)=>{
+  b.onclick = ()=>{ textEl.value += b.textContent; textEl.dispatchEvent(new Event("input")); textEl.focus(); };
+});
+$("emojiBtn").onclick = ()=>$("emoji").classList.toggle("hidden");
+
+// 파일
+$("clipBtn").onclick = ()=>$("file").click();
+$("file").addEventListener("change", (e)=>{
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("image/") ? "photo" : null;
+  if (!kind) { notice("사진이나 동영상만 보낼 수 있어요."); return; }
+  if (file.size > 32*1024*1024) { notice("파일이 너무 커요. 32MB 이하로 보내 주세요."); return; }
+  pendingFile = { file, kind };
+  $("mediaTitle").textContent = kind==="photo" ? "사진 보내기" : "동영상 보내기";
+  const url = URL.createObjectURL(file);
+  $("mediaPreview").innerHTML = kind==="photo"
+    ? `<img src="${url}" alt="보낼 사진 미리보기" />`
+    : `<video src="${url}" controls></video>`;
+  $("caption").value = "";
+  $("mediaSheet").classList.remove("hidden");
+});
+$("mediaCancel").onclick = ()=>{ pendingFile=null; $("mediaSheet").classList.add("hidden"); };
+
+async function compressImage(file){
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600/Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width*scale);
+    canvas.height = Math.round(bitmap.height*scale);
+    canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
+    const blob = await new Promise((r)=>canvas.toBlob(r,"image/jpeg",0.85));
+    return blob || file;
+  } catch { return file; }
+}
+
+$("mediaSend").onclick = async ()=>{
+  if (!pendingFile) return;
+  const btn = $("mediaSend");
+  btn.disabled = true; btn.textContent = "보내는 중…";
+  try {
+    const { file, kind } = pendingFile;
+    const blob = kind==="photo" ? await compressImage(file) : file;
+    const ext = (blob.type.split("/")[1]||"bin").replace(/[^a-z0-9]/gi,"");
+    const path = `${me}/${Date.now()}-${Math.random().toString(36).slice(2,10)}.${ext}`;
+    const up = await sb.storage.from("chat-media").upload(path, blob, { contentType: blob.type });
+    if (up.error) throw up.error;
+    const { error } = await sb.from("chat_messages").insert({
+      sender:me, kind, body:$("caption").value.trim()||null, media_path:path,
+    });
+    if (error) throw error;
+    pendingFile = null;
+    $("mediaSheet").classList.add("hidden");
+  } catch {
+    notice("파일을 보내지 못했어요. 다시 시도해 주세요.");
+  } finally {
+    btn.disabled = false; btn.textContent = "보내기";
+  }
+};
+
+// 설정
+$("settingsBtn").onclick = ()=>{
+  $("settingsInfo").textContent = `${PEOPLE[me].name}으로 로그인 중 · 함께한 지 ${Math.floor((Date.now()-TOGETHER_SINCE)/86400000)+1}일째 💕`;
+  $("settingsSheet").classList.remove("hidden");
+};
+$("settingsClose").onclick = ()=>$("settingsSheet").classList.add("hidden");
+$("newPw").addEventListener("input",(e)=>paintRules($("newRules"), e.target.value));
+$("pwForm").addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  $("pwErr").classList.add("hidden"); $("pwDone").classList.add("hidden");
+  const next = $("newPw").value;
+  if (!pwValid(next)) {
+    $("pwErr").textContent = "새 비밀번호 조건을 모두 맞춰 주세요. (8자 이상, 영문·숫자·특수기호)";
+    $("pwErr").classList.remove("hidden");
+    return;
+  }
+  const { error } = await sb.auth.updateUser({ password: next });
+  if (error) { $("pwErr").textContent = "바꾸지 못했어요."; $("pwErr").classList.remove("hidden"); return; }
+  $("newPw").value = "";
+  $("pwDone").classList.remove("hidden");
+});
+$("logoutBtn").onclick = async ()=>{
+  await sb.auth.signOut();
+  localStorage.removeItem("dami-chat-slot");
+  location.reload();
+};
+$("lightbox").onclick = ()=>$("lightbox").classList.add("hidden");
+
+// 이미 로그인돼 있으면 바로 채팅으로
+(async ()=>{
+  const { data } = await sb.auth.getSession();
+  const saved = localStorage.getItem("dami-chat-slot");
+  if (data.session && saved && PEOPLE[saved]) {
+    me = saved;
+    await enterChat();
+  }
+})();
+</script>
+</body>
+</html>
