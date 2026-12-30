@@ -9,7 +9,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="담이랑" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <style>
@@ -28,7 +28,7 @@
     }
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;overscroll-behavior:none}
+  html,body{margin:0;height:100%;overscroll-behavior:none;background:var(--chat-bg)}
   body{font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--text)}
   button{font:inherit;cursor:pointer;background:none;border:none;color:inherit}
   input,textarea{font:inherit;color:var(--text)}
@@ -60,13 +60,14 @@
 
   /* chat */
   #chat{display:flex;flex-direction:column;height:100dvh;height:100svh;background:var(--chat-bg)}
+  @media (display-mode:standalone){#chat{height:100dvh}}
   header{background:var(--header);box-shadow:0 1px 4px rgba(0,0,0,.08);padding-top:env(safe-area-inset-top)}
   .hwrap{max-width:672px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 16px}
-  .hwrap .name{font-weight:700;font-size:16px;line-height:1.2}
-  .hwrap .status{font-size:13px;color:var(--dim);line-height:1.2}
+  .hwrap .name{font-weight:700;font-size:16px;line-height:1.2;color:var(--nav-text,var(--text))}
+  .hwrap .status{font-size:13px;color:var(--nav-dim,var(--dim));line-height:1.2}
   .hwrap .status.typing{color:var(--accent)}
   .days{background:rgba(42,171,238,.1);color:var(--accent);font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}
-  .iconbtn{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:20px;flex-shrink:0}
+  .iconbtn{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--nav-dim,var(--dim));font-size:20px;flex-shrink:0}
   #messagesWrap{position:relative;flex:1;min-height:0;display:flex}
   #patternOverlay,#dimOverlay{position:absolute;inset:0;pointer-events:none}
   #dimOverlay{background:#000;opacity:0}
@@ -121,8 +122,9 @@
   #emoji button{height:44px;font-size:24px;border-radius:8px}
   #inputbar{background:var(--header);padding-bottom:env(safe-area-inset-bottom)}
   .iwrap{max-width:672px;margin:0 auto;display:flex;align-items:flex-end;gap:6px;padding:8px 10px}
-  #text{flex:1;resize:none;border:1px solid var(--border);background:var(--bg);border-radius:24px;padding:10px 16px;font-size:16px;line-height:1.35;outline:none;max-height:120px;min-height:44px}
+  #text{flex:1;resize:none;border:1px solid var(--input-border,var(--border));background:var(--input-bg,var(--bg));color:var(--input-text,var(--text));border-radius:24px;padding:10px 16px;font-size:16px;line-height:1.35;outline:none;max-height:120px;min-height:44px}
   #text:focus{border-color:var(--accent)}
+  #text::placeholder{color:var(--nav-dim,var(--dim))}
   #send{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--on-accent,#fff);font-size:18px;flex-shrink:0}
   #send:disabled{opacity:.4}
 
@@ -859,16 +861,16 @@ $("mediaSend").onclick = ()=>{
 const THEME_KEY = "dami-chat-theme";
 const DEFAULT_THEME = { presetId:"telegram", bg:null, bubbleOut:null, bubbleIn:null, accent:null, pattern:"dots", photo:null, dim:0, radius:16, fontSize:15 };
 const THEME_PRESETS = [
-  { id:"telegram", name:"텔레그램", bg:null, bubbleOut:null, bubbleIn:null, accent:null, pattern:"dots" },
-  { id:"kakao", name:"카톡 옐로우", bg:"#abc1d1", bubbleOut:"#fee500", bubbleIn:"#ffffff", accent:"#f7d900", pattern:"none" },
-  { id:"sakura", name:"벚꽃", bg:"linear-gradient(180deg,#ffe3ee,#ffd0e2)", bubbleOut:"#ff9ec4", bubbleIn:"#ffffff", accent:"#f06292", pattern:"hearts" },
-  { id:"night", name:"밤하늘", bg:"linear-gradient(180deg,#141e3c,#2b2a5e)", bubbleOut:"#6c5ce7", bubbleIn:"#232946", accent:"#8b7ff0", pattern:"stars" },
-  { id:"mint", name:"민트 소다", bg:"linear-gradient(180deg,#d8f7ee,#b5ecd9)", bubbleOut:"#3ec6a7", bubbleIn:"#ffffff", accent:"#12b886", pattern:"dots" },
-  { id:"peach", name:"복숭아", bg:"linear-gradient(180deg,#ffe8d6,#ffd8be)", bubbleOut:"#ffab7a", bubbleIn:"#ffffff", accent:"#f76707", pattern:"dots" },
-  { id:"lavender", name:"라벤더", bg:"linear-gradient(180deg,#e9e4ff,#d9d0ff)", bubbleOut:"#9775fa", bubbleIn:"#ffffff", accent:"#7048e8", pattern:"stars" },
-  { id:"mono", name:"모노 다크", bg:"#17181c", bubbleOut:"#3a3f4a", bubbleIn:"#24262d", accent:"#e8e8ea", pattern:"check" },
-  { id:"sky", name:"하늘", bg:"linear-gradient(180deg,#cfeeff,#a5dcff)", bubbleOut:"#4dabf7", bubbleIn:"#ffffff", accent:"#1971c2", pattern:"dots" },
-  { id:"strawberry", name:"딸기우유", bg:"#fff0f3", bubbleOut:"#ff8fab", bubbleIn:"#ffffff", accent:"#e64980", pattern:"hearts" },
+  { id:"telegram", name:"텔레그램", bg:null, bubbleOut:null, bubbleIn:null, accent:null, pattern:"dots", nav:null },
+  { id:"kakao", name:"카톡 옐로우", bg:"#abc1d1", bubbleOut:"#fee500", bubbleIn:"#ffffff", accent:"#f7d900", pattern:"none", nav:"#abc1d1" },
+  { id:"sakura", name:"벚꽃", bg:"linear-gradient(180deg,#ffe3ee,#ffd0e2)", bubbleOut:"#ff9ec4", bubbleIn:"#ffffff", accent:"#f06292", pattern:"hearts", nav:"#ffd0e2" },
+  { id:"night", name:"밤하늘", bg:"linear-gradient(180deg,#141e3c,#2b2a5e)", bubbleOut:"#6c5ce7", bubbleIn:"#232946", accent:"#8b7ff0", pattern:"stars", nav:"#141e3c" },
+  { id:"mint", name:"민트 소다", bg:"linear-gradient(180deg,#d8f7ee,#b5ecd9)", bubbleOut:"#3ec6a7", bubbleIn:"#ffffff", accent:"#12b886", pattern:"dots", nav:"#b5ecd9" },
+  { id:"peach", name:"복숭아", bg:"linear-gradient(180deg,#ffe8d6,#ffd8be)", bubbleOut:"#ffab7a", bubbleIn:"#ffffff", accent:"#f76707", pattern:"dots", nav:"#ffd8be" },
+  { id:"lavender", name:"라벤더", bg:"linear-gradient(180deg,#e9e4ff,#d9d0ff)", bubbleOut:"#9775fa", bubbleIn:"#ffffff", accent:"#7048e8", pattern:"stars", nav:"#d9d0ff" },
+  { id:"mono", name:"모노 다크", bg:"#17181c", bubbleOut:"#3a3f4a", bubbleIn:"#24262d", accent:"#e8e8ea", pattern:"check", nav:"#17181c" },
+  { id:"sky", name:"하늘", bg:"linear-gradient(180deg,#cfeeff,#a5dcff)", bubbleOut:"#4dabf7", bubbleIn:"#ffffff", accent:"#1971c2", pattern:"dots", nav:"#a5dcff" },
+  { id:"strawberry", name:"딸기우유", bg:"#fff0f3", bubbleOut:"#ff8fab", bubbleIn:"#ffffff", accent:"#e64980", pattern:"hearts", nav:"#ffe0e8" },
 ];
 let theme = (()=>{ try { return Object.assign({}, DEFAULT_THEME, JSON.parse(localStorage.getItem(THEME_KEY) || "{}")); } catch { return Object.assign({}, DEFAULT_THEME); } })();
 
@@ -924,6 +926,27 @@ function applyTheme(){
   if (theme.photo) { login.style.backgroundImage = `url(${theme.photo})`; login.style.backgroundSize = "cover"; login.style.backgroundPosition = "center"; }
   else if (theme.bg) { login.style.background = theme.bg; login.style.backgroundImage = ""; }
   else { login.style.background = ""; login.style.backgroundImage = ""; }
+  // 상단바·입력바도 테마 색으로, 상태바/가장자리까지 같은 색으로(흰 여백 방지)
+  const preset = THEME_PRESETS.find((p)=>p.id===theme.presetId);
+  const nav = (preset && preset.nav)
+    || (theme.bg && theme.bg.startsWith("#") ? theme.bg : null)
+    || (theme.photo ? (theme.accent || theme.bubbleOut || "#2b2b2b") : null);
+  set("--header", nav);
+  const navText = contrastText(nav);
+  set("--nav-text", navText);
+  set("--nav-dim", navText ? (navText==="#ffffff" ? "rgba(255,255,255,.7)" : "rgba(0,0,0,.55)") : null);
+  set("--input-bg", navText ? (navText==="#ffffff" ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.85)") : null);
+  set("--input-text", navText);
+  set("--input-border", navText ? (navText==="#ffffff" ? "rgba(255,255,255,.2)" : "rgba(0,0,0,.08)") : null);
+  const edgeColor = nav || (theme.bg && theme.bg.startsWith("#") ? theme.bg : null);
+  if (edgeColor) {
+    document.querySelector('meta[name="theme-color"]').content = edgeColor;
+    document.body.style.background = edgeColor;
+    document.documentElement.style.background = edgeColor;
+  } else {
+    document.body.style.background = "";
+    document.documentElement.style.background = "";
+  }
   paintThemeUI();
 }
 function saveTheme(){
