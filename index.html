@@ -23,7 +23,7 @@
     }
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%}
+  html,body{margin:0;height:100%;overscroll-behavior:none}
   body{font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--text)}
   button{font:inherit;cursor:pointer;background:none;border:none;color:inherit}
   input,textarea{font:inherit;color:var(--text)}
@@ -62,7 +62,7 @@
   .hwrap .status.typing{color:var(--accent)}
   .days{background:rgba(42,171,238,.1);color:var(--accent);font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}
   .iconbtn{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:20px;flex-shrink:0}
-  #messages{flex:1;overflow-y:auto;min-height:0}
+  #messages{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
   .mwrap{max-width:672px;margin:0 auto;padding:12px;display:flex;flex-direction:column}
   .datechip{align-self:center;background:var(--chip);color:#fff;font-size:13px;font-weight:500;border-radius:999px;padding:4px 12px;margin:12px 0}
   .msg{display:flex;flex-direction:column;margin-top:4px}
@@ -88,7 +88,7 @@
   #notice{background:var(--header);padding:8px 16px}
   #notice .nwrap{max-width:672px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#ef4444;font-size:14px}
   #emoji{background:var(--header)}
-  #emoji .ewrap{max-width:672px;margin:0 auto;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:8px 12px;max-height:224px;overflow-y:auto}
+  #emoji .ewrap{max-width:672px;margin:0 auto;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:8px 12px;max-height:224px;overflow-y:auto;overscroll-behavior:contain}
   @media(min-width:640px){#emoji .ewrap{grid-template-columns:repeat(10,1fr)}}
   #emoji button{height:44px;font-size:24px;border-radius:8px}
   #inputbar{background:var(--header);padding-bottom:env(safe-area-inset-bottom)}
@@ -101,7 +101,7 @@
   /* sheets */
   .overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:40}
   @media(min-width:640px){.overlay{align-items:center}}
-  .sheet{background:var(--surface);width:100%;max-width:448px;border-radius:24px 24px 0 0;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));max-height:92dvh;overflow-y:auto}
+  .sheet{background:var(--surface);width:100%;max-width:448px;border-radius:24px 24px 0 0;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));max-height:92dvh;overflow-y:auto;overscroll-behavior:contain}
   @media(min-width:640px){.sheet{border-radius:24px}}
   .sheet h2{font-size:17px;margin:0}
   .sheet .head{display:flex;justify-content:space-between;align-items:center}
