@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#2aabee" />
+<meta name="build-version" content="20261230-4" />
 <title>담이랑 채팅</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg?v=2" type="image/svg+xml" />
@@ -140,6 +141,13 @@
   .reaction-bar button{width:36px;height:36px;border-radius:50%;font-size:20px;display:flex;align-items:center;justify-content:center}
   .reaction-bar button.sel{background:rgba(42,171,238,.18);box-shadow:inset 0 0 0 2px var(--accent)}
   .reaction-bar button:active{transform:scale(1.25)}
+  .quote{margin-bottom:6px;border-radius:8px;background:rgba(0,0,0,.08);padding:6px 10px;text-align:left}
+  .quote b{display:block;font-size:11px;color:var(--accent)}
+  .quote span{display:block;font-size:13px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #replyBar{display:flex;align-items:center;gap:8px;background:var(--header);padding:8px 16px 4px}
+  #replyBar .qbox{flex:1;min-width:0;border-radius:8px;background:rgba(0,0,0,.05);padding:6px 12px}
+  #replyBar .qbox b{display:block;font-size:11px;color:var(--accent)}
+  #replyBar .qbox span{display:block;font-size:13px;color:var(--nav-dim,var(--dim));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .play-badge{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
   .play-badge i{width:48px;height:48px;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;font-style:normal;font-size:20px;display:flex;align-items:center;justify-content:center}
   #mediaViewer{position:fixed;inset:0;background:#000;z-index:60;display:flex;flex-direction:column}
@@ -265,6 +273,11 @@
     </div>
   </div>
 
+  <div id="replyBar" class="hidden">
+    <div class="qbox"><b id="replyBarTitle"></b><span id="replyBarBody"></span></div>
+    <button type="button" id="replyCancel" aria-label="답장 취소"
+            style="width:36px;height:36px;border-radius:50%;color:var(--nav-dim,var(--dim));font-size:16px;flex-shrink:0">✕</button>
+  </div>
   <div id="inputbar">
     <div class="iwrap">
       <button type="button" class="iconbtn" id="emojiBtn" aria-label="이모티콘 열기">😊</button>
@@ -508,6 +521,7 @@ async function enterChat(){
   $("days").textContent = "함께한 지 " + (Math.floor((Date.now()-TOGETHER_SINCE)/86400000)+1) + "일";
   await loadAvatars();
   await loadReactions();
+  await loadReplies();
   await loadMessages();
   subscribe();
   scrollBottom(true);
@@ -569,6 +583,9 @@ function subscribe(){
     })
     .on("broadcast", { event:"typing" }, (payload)=>{
       if (payload.payload.slot !== me) { partnerTypingUntil = Date.now()+4000; partnerOnlineAt = Date.now(); updateStatus(); renderTyping(); }
+    })
+    .on("broadcast", { event:"reply" }, async (payload)=>{
+      if (payload.payload.slot !== me) { await loadReplies(); await render(); }
     })
     .on("broadcast", { event:"reaction" }, async (payload)=>{
       if (payload.payload.slot !== me) { await loadReactions(); await render(); }
@@ -657,9 +674,9 @@ async function render(){
       html += `<div class="bubble deleted">삭제된 메시지예요</div>`;
     } else if (m.kind === "text") {
       const big = isEmojiOnly(m.body||"");
-      html += `<div class="bubble${big?" bigemoji":""}" data-id="${m.id}">${esc(m.body||"")}${meta}</div>`;
+      html += `<div class="bubble${big?" bigemoji":""}" data-id="${m.id}">${quoteHtml(m)}${esc(m.body||"")}${meta}</div>`;
     } else {
-      html += `<div class="bubble media" data-id="${m.id}"><span data-media="${esc(m.media_path||"")}" data-kind="${m.kind}"></span>${m.body?`<div class="caption">${esc(m.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
+      html += `<div class="bubble media" data-id="${m.id}">${quoteHtml(m)}<span data-media="${esc(m.media_path||"")}" data-kind="${m.kind}"></span>${m.body?`<div class="caption">${esc(m.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
     }
     const msgReactions = reactions[m.id] || [];
     if (!m.deleted_at && msgReactions.length > 0) {
@@ -667,7 +684,7 @@ async function render(){
     }
     if (selectedId === m.id && !m.deleted_at) {
       const myEmoji = (msgReactions.find((r)=>r.slot===me) || {}).emoji;
-      html += `<div class="reaction-bar">${REACTION_EMOJIS.map((e)=>`<button type="button" data-react="${m.id}" data-emoji="${e}" class="${myEmoji===e?"sel":""}" aria-label="리액션 ${e}">${e}</button>`).join("")}${mine ? `<button type="button" data-del="${m.id}" aria-label="이 메시지 지우기" style="color:#ef4444;font-size:16px">🗑</button>` : ""}</div>`;
+      html += `<div class="reaction-bar">${REACTION_EMOJIS.map((e)=>`<button type="button" data-react="${m.id}" data-emoji="${e}" class="${myEmoji===e?"sel":""}" aria-label="리액션 ${e}">${e}</button>`).join("")}<button type="button" data-reply="${m.id}" aria-label="이 메시지에 답장" style="color:var(--dim);font-size:18px">↩</button>${mine ? `<button type="button" data-del="${m.id}" aria-label="이 메시지 지우기" style="color:#ef4444;font-size:16px">🗑</button>` : ""}</div>`;
     }
     html += `</div>`;
   }
@@ -681,11 +698,11 @@ async function render(){
     html += `<div class="msg mine${p.animated ? "" : " enter-mine"}${p.status === "sending" ? " pending" : ""}">`;
     if (p.kind === "text") {
       const big = isEmojiOnly(p.body||"");
-      html += `<div class="bubble${big?" bigemoji":""}">${esc(p.body||"")}${meta}</div>`;
+      html += `<div class="bubble${big?" bigemoji":""}">${pendingQuoteHtml(p)}${esc(p.body||"")}${meta}</div>`;
     } else if (p.kind === "photo") {
-      html += `<div class="bubble media"><img src="${p.mediaUrl}" alt="보내는 중인 사진" />${p.body?`<div class="caption">${esc(p.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
+      html += `<div class="bubble media">${pendingQuoteHtml(p)}<img src="${p.mediaUrl}" alt="보내는 중인 사진" />${p.body?`<div class="caption">${esc(p.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
     } else {
-      html += `<div class="bubble media"><video src="${p.mediaUrl}" controls playsinline preload="metadata"></video>${p.body?`<div class="caption">${esc(p.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
+      html += `<div class="bubble media">${pendingQuoteHtml(p)}<span style="position:relative;display:block"><video src="${p.mediaUrl}#t=0.1" muted playsinline preload="metadata" style="background:#000"></video><span class="play-badge"><i>▶</i></span></span>${p.body?`<div class="caption">${esc(p.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
     }
     if (p.status === "failed") {
       html += `<div class="failrow"><span>보내지 못했어요</span><button type="button" class="retry" data-retry="${p.tempId}">다시 보내기</button><button type="button" class="discard" data-discard="${p.tempId}" aria-label="실패한 메시지 지우기">✕</button></div>`;
@@ -732,7 +749,7 @@ async function render(){
         openMediaViewer({ url, kind:"photo", caption:m ? m.body : null, sender:m ? m.sender : partnerSlot(), createdAt:m ? m.created_at : new Date().toISOString() });
       };
     } else {
-      holder.innerHTML = `<span style="position:relative;display:block"><video src="${url}" playsinline preload="metadata"></video><span class="play-badge"><i>▶</i></span></span>`;
+      holder.innerHTML = `<span style="position:relative;display:block"><video src="${url}#t=0.1" muted playsinline preload="metadata" style="background:#000"></video><span class="play-badge"><i>▶</i></span></span>`;
       holder.querySelector("span").onclick = (e)=>{
         e.stopPropagation();
         const m = messages.find((x)=>x.media_path===path);
@@ -757,6 +774,14 @@ async function render(){
   });
   wrap.querySelectorAll("[data-react]").forEach((b)=>{
     b.onclick = ()=>{ setReaction(Number(b.dataset.react), b.dataset.emoji); selectedId = null; };
+  });
+  wrap.querySelectorAll("[data-reply]").forEach((b)=>{
+    b.onclick = ()=>{
+      const m = messages.find((x)=>x.id===Number(b.dataset.reply));
+      if (m) setReplyTarget(m);
+      selectedId = null;
+      render();
+    };
   });
   wrap.querySelectorAll("[data-del]").forEach((b)=>{
     b.onclick = async ()=>{
@@ -818,6 +843,7 @@ async function enterFromNotification(){
   if (!me) return;
   await loadAvatars();
   await loadReactions();
+  await loadReplies();
   await loadMessages();
   scrollBottom(true);
   markRead();
@@ -914,6 +940,15 @@ async function dispatchPending(p){
       if (error) throw error;
       row = data;
     }
+    if (p.replyTo) {
+      replies[row.id] = p.replyTo.id;
+      try {
+        await sb.storage.from("chat-media").upload(
+          `replies/r-${row.id}-${p.replyTo.id}.txt`,
+          new Blob(["reply"], { type:"text/plain" }), { contentType:"text/plain" });
+        if (channel) channel.send({ type:"broadcast", event:"reply", payload:{ slot:me } });
+      } catch { /* 답장 표시 저장 실패해도 메시지는 전송됨 */ }
+    }
     confirmedIds.add(row.id);
     p.status = "sent";
     p.confirmedId = row.id;
@@ -933,7 +968,7 @@ async function sendText(){
   $("send").disabled = true;
   textEl.style.height = "auto";
   $("emoji").classList.add("hidden");
-  dispatchPending(newPending({ kind:"text", body }));
+  dispatchPending(newPending({ kind:"text", body, replyTo: replySnapshot() }));
 }
 
 // 이모티콘
@@ -989,8 +1024,64 @@ $("mediaSend").onclick = ()=>{
   // 시트를 바로 닫고 전송 중 말풍선을 띄운다.
   dispatchPending(newPending({
     kind, file, mediaUrl: url, caption, body: caption.trim() || null,
+    replyTo: replySnapshot(),
   }));
 };
+
+// ===== 답장 (chat-media 버킷 replies/ 폴더에 메시지-원본 연결 저장) =====
+let replies = {}; // messageId -> replyToId
+let replyTarget = null;
+async function loadReplies(){
+  try {
+    const { data, error } = await sb.storage.from("chat-media")
+      .list("replies", { limit: 1000, sortBy: { column: "name", order: "desc" } });
+    if (error || !data) return;
+    for (const file of data) {
+      const match = file.name.match(/^r-(\d+)-(\d+)\.txt$/);
+      if (match) replies[Number(match[1])] = Number(match[2]);
+    }
+  } catch { /* 답장 표시를 못 불러와도 채팅은 계속 */ }
+}
+function replyPreviewText(m){
+  if (!m) return "원본 메시지를 찾을 수 없어요";
+  if (m.deleted_at) return "삭제된 메시지예요";
+  if (m.kind === "photo") return m.body ? "📷 " + m.body : "📷 사진";
+  if (m.kind === "video") return m.body ? "🎬 " + m.body : "🎬 동영상";
+  return m.body || "";
+}
+function quoteHtml(m){
+  const replyToId = replies[m.id];
+  if (!replyToId) return "";
+  const orig = messages.find((x)=>x.id===replyToId);
+  const name = orig ? (orig.sender === me ? "나" : PEOPLE[partnerSlot()].name) : "";
+  return `<div class="quote"><b>${esc(name)}에게 답장</b><span>${esc(replyPreviewText(orig))}</span></div>`;
+}
+function pendingQuoteHtml(p){
+  if (!p.replyTo) return "";
+  const name = p.replyTo.sender === me ? "나" : PEOPLE[partnerSlot()].name;
+  return `<div class="quote"><b>${esc(name)}에게 답장</b><span>${esc(replyPreviewText(p.replyTo))}</span></div>`;
+}
+function setReplyTarget(m){
+  replyTarget = m;
+  $("replyBarTitle").textContent =
+    (m.sender === me ? "나" : PEOPLE[partnerSlot()].name) + "에게 답장";
+  $("replyBarBody").textContent = replyPreviewText(m);
+  $("replyBar").classList.remove("hidden");
+  $("text").focus();
+}
+function clearReplyTarget(){
+  replyTarget = null;
+  $("replyBar").classList.add("hidden");
+}
+function replySnapshot(){
+  const target = replyTarget;
+  clearReplyTarget();
+  return target
+    ? { id: target.id, sender: target.sender, kind: target.kind,
+        body: target.deleted_at ? null : target.body, deleted_at: target.deleted_at }
+    : null;
+}
+$("replyCancel").onclick = clearReplyTarget;
 
 // ===== 말풍선 리액션 (chat-media 버킷 reactions/ 폴더, 최신 파일이 현재 상태) =====
 const REACTION_EMOJIS = ["❤️","😂","😮","😢","👍","🙏"];
