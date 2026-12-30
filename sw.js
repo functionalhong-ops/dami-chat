@@ -1,4 +1,4 @@
-// 담이랑 채팅 서비스워커 — 푸시알림 수신/클릭 처리
+// 담이랑 채팅 서비스워커 — 푸시알림 수신/클릭 처리 (v2: 알림 클릭 시 맨 아래로)
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
@@ -34,7 +34,11 @@ self.addEventListener("notificationclick", (event) => {
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((clients) => {
         for (const client of clients) {
-          if ("focus" in client) return client.focus();
+          if ("focus" in client) {
+            // 이미 열려 있던 화면이면 맨 아래로 스크롤하라고 알린다.
+            client.postMessage({ type: "notification-click" });
+            return client.focus();
+          }
         }
         return self.clients.openWindow(url);
       }),

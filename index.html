@@ -67,7 +67,27 @@
   .hwrap .status.typing{color:var(--accent)}
   .days{background:rgba(42,171,238,.1);color:var(--accent);font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}
   .iconbtn{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:20px;flex-shrink:0}
+  #messagesWrap{position:relative;flex:1;min-height:0;display:flex}
   #messages{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
+  #scrollDown{position:absolute;right:16px;bottom:16px;width:44px;height:44px;border-radius:50%;background:var(--surface);color:var(--dim);font-size:20px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;animation:sdin .2s ease-out both}
+  @keyframes sdin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes bubblein{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+  .msg.enter-mine{animation:bubblein .28s cubic-bezier(.2,.9,.3,1.2) both;transform-origin:bottom right}
+  .msg.enter-theirs{animation:bubblein .28s cubic-bezier(.2,.9,.3,1.2) both;transform-origin:bottom left}
+  @keyframes checkpop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.35);opacity:1}100%{transform:scale(1);opacity:1}}
+  .checkpop{display:inline-block;animation:checkpop .3s ease-out both}
+  @keyframes sendspin{to{transform:rotate(360deg)}}
+  .spinner{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.8px solid currentColor;border-top-color:transparent;animation:sendspin .7s linear infinite;vertical-align:-1px}
+  .pending .bubble{opacity:.8}
+  .failrow{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:12px;color:#ef4444}
+  .failrow button{background:var(--surface);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+  .failrow .retry{color:var(--accent)}
+  .failrow .discard{color:var(--dim);width:32px;height:32px;padding:0}
+  .failmark{display:inline-flex;width:14px;height:14px;border-radius:50%;background:#ef4444;color:#fff;font-size:10px;font-weight:700;align-items:center;justify-content:center;vertical-align:-2px}
+  @media (prefers-reduced-motion:reduce){
+    .msg.enter-mine,.msg.enter-theirs,.checkpop,#scrollDown{animation:none}
+    .spinner{animation-duration:1.6s}
+  }
   .mwrap{max-width:672px;margin:0 auto;padding:12px;display:flex;flex-direction:column}
   .datechip{align-self:center;background:var(--chip);color:#fff;font-size:13px;font-weight:500;border-radius:999px;padding:4px 12px;margin:12px 0}
   .msg{display:flex;flex-direction:column;margin-top:4px}
@@ -172,8 +192,11 @@
     </div>
   </header>
 
-  <div id="messages" class="wallpaper">
-    <div class="mwrap" id="mwrap"></div>
+  <div id="messagesWrap">
+    <div id="messages" class="wallpaper">
+      <div class="mwrap" id="mwrap"></div>
+    </div>
+    <button type="button" id="scrollDown" class="hidden" aria-label="맨 아래로 이동">⌄</button>
   </div>
 
   <div id="notice" class="hidden"><div class="nwrap"><span id="noticeText"></span><button type="button" id="noticeClose" aria-label="알림 닫기">✕</button></div></div>
@@ -260,6 +283,11 @@ let partnerOnlineAt = 0;
 let partnerTypingUntil = 0;
 let selectedId = null;
 let pendingFile = null;
+let pendingMessages = [];   // 옵티미스틱 전송 중 말풍선
+const seenIds = new Set();  // 등장 애니메이션 중복 방지
+const confirmedIds = new Set();
+let initialSeen = false;
+let awayFromApp = false;
 const signedUrlCache = new Map();
 
 const partnerSlot = () => (me === "junhyeok" ? "dami" : "junhyeok");
@@ -362,9 +390,22 @@ function subscribe(){
   channel = sb.channel("dami-chat-room", { config:{ broadcast:{ self:false } } });
   channel
     .on("postgres_changes", { event:"INSERT", schema:"public", table:"chat_messages" }, async (payload)=>{
-      if (!messages.some((m)=>m.id===payload.new.id)) messages.push(payload.new);
+      const m = payload.new;
+      if (!messages.some((x)=>x.id===m.id)) messages.push(m);
+      if (m.sender === me) {
+        // 옵티미스틱 말풍선과 겹치지 않게 정리(응답보다 실시간이 먼저 온 경우)
+        confirmedIds.add(m.id);
+        const i = pendingMessages.findIndex((p)=>
+          p.confirmedId === m.id ||
+          (p.status === "sending" && p.kind === m.kind && (p.body || null) === (m.body || null)));
+        if (i >= 0) {
+          const [done] = pendingMessages.splice(i, 1);
+          if (done.mediaUrl) URL.revokeObjectURL(done.mediaUrl);
+        }
+      }
+      const near = isNearBottom();
       await render();
-      scrollBottom(false);
+      if (m.sender === me || near) scrollBottom(true, true);
       markRead();
     })
     .on("postgres_changes", { event:"UPDATE", schema:"public", table:"chat_messages" }, async (payload)=>{
@@ -420,14 +461,17 @@ async function render(){
   const wrap = $("mwrap");
   const nearBottom = isNearBottom();
   let html = "";
-  if (messages.length === 0) html += '<div class="empty">아직 대화가 없어요.<br/>첫 메시지를 보내 보세요 💌</div>';
+  const visiblePending = pendingMessages.filter(
+    (p) => p.confirmedId == null || !messages.some((m)=>m.id===p.confirmedId));
+  if (messages.length === 0 && visiblePending.length === 0) html += '<div class="empty">아직 대화가 없어요.<br/>첫 메시지를 보내 보세요 💌</div>';
   let prevDate = "";
   for (const m of messages) {
     const date = new Date(m.created_at).toDateString();
     if (date !== prevDate) { html += `<div class="datechip">${fmtDate(m.created_at)}</div>`; prevDate = date; }
     const mine = m.sender === me;
+    const animate = initialSeen && !seenIds.has(m.id) && !confirmedIds.has(m.id);
     const meta = `<span class="meta">${fmtTime(m.created_at)}${mine && !m.deleted_at ? (m.read_at ? " ✓✓" : " ✓") : ""}</span>`;
-    html += `<div class="msg ${mine?"mine":"theirs"}">`;
+    html += `<div class="msg ${mine?"mine":"theirs"}${animate ? (mine?" enter-mine":" enter-theirs") : ""}">`;
     if (m.deleted_at) {
       html += `<div class="bubble deleted">삭제된 메시지예요</div>`;
     } else if (m.kind === "text") {
@@ -441,8 +485,49 @@ async function render(){
     }
     html += `</div>`;
   }
+  for (const p of visiblePending) {
+    const statusMeta = p.status === "sending"
+      ? `<span class="spinner" role="status" aria-label="전송 중"></span>`
+      : p.status === "sent"
+        ? `<span class="checkpop" role="status" aria-label="전송 완료">✓</span>`
+        : `<span class="failmark" role="status" aria-label="전송 실패">!</span>`;
+    const meta = `<span class="meta">${fmtTime(p.createdAt)} ${statusMeta}</span>`;
+    html += `<div class="msg mine${p.animated ? "" : " enter-mine"}${p.status === "sending" ? " pending" : ""}">`;
+    if (p.kind === "text") {
+      const big = isEmojiOnly(p.body||"");
+      html += `<div class="bubble${big?" bigemoji":""}">${esc(p.body||"")}${meta}</div>`;
+    } else if (p.kind === "photo") {
+      html += `<div class="bubble media"><img src="${p.mediaUrl}" alt="보내는 중인 사진" />${p.body?`<div class="caption">${esc(p.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
+    } else {
+      html += `<div class="bubble media"><video src="${p.mediaUrl}" controls playsinline preload="metadata"></video>${p.body?`<div class="caption">${esc(p.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
+    }
+    if (p.status === "failed") {
+      html += `<div class="failrow"><span>보내지 못했어요</span><button type="button" class="retry" data-retry="${p.tempId}">다시 보내기</button><button type="button" class="discard" data-discard="${p.tempId}" aria-label="실패한 메시지 지우기">✕</button></div>`;
+    }
+    html += `</div>`;
+    p.animated = true;
+  }
   html += `<div id="typingRow" class="msg theirs hidden"><div class="typingbubble"><i></i><i></i><i></i></div></div>`;
   wrap.innerHTML = html;
+  for (const m of messages) seenIds.add(m.id);
+  if (messages.length > 0) initialSeen = true;
+  // 확정된 임시 말풍선 정리
+  pendingMessages = pendingMessages.filter(
+    (p) => p.confirmedId == null || !messages.some((m)=>m.id===p.confirmedId));
+  wrap.querySelectorAll("[data-retry]").forEach((b)=>{
+    b.onclick = ()=>{
+      const p = pendingMessages.find((x)=>x.tempId===b.dataset.retry);
+      if (p) dispatchPending(p);
+    };
+  });
+  wrap.querySelectorAll("[data-discard]").forEach((b)=>{
+    b.onclick = ()=>{
+      const p = pendingMessages.find((x)=>x.tempId===b.dataset.discard);
+      if (p && p.mediaUrl) URL.revokeObjectURL(p.mediaUrl);
+      pendingMessages = pendingMessages.filter((x)=>x.tempId!==b.dataset.discard);
+      render();
+    };
+  });
 
   // 미디어 서명 URL 채우기
   for (const holder of wrap.querySelectorAll("[data-media]")) {
@@ -480,9 +565,52 @@ function isNearBottom(){
   const el = $("messages");
   return el.scrollHeight - el.scrollTop - el.clientHeight < 160;
 }
-function scrollBottom(force){
+let nearBottomState = true;
+function scrollBottom(force, smooth){
   const el = $("messages");
-  if (force || isNearBottom()) el.scrollTop = el.scrollHeight;
+  if (!force && !isNearBottom()) return;
+  nearBottomState = true;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (smooth && !reduce) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  else el.scrollTop = el.scrollHeight;
+  $("scrollDown").classList.add("hidden");
+}
+$("scrollDown").onclick = ()=>scrollBottom(true, true);
+$("messages").addEventListener("scroll", ()=>{
+  const el = $("messages");
+  const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+  nearBottomState = distance < 160;
+  $("scrollDown").classList.toggle("hidden", distance <= 240);
+});
+// 사진이 늦게 로드되거나 키보드로 영역이 줄어도 맨 아래에 붙어 있게
+if (typeof ResizeObserver !== "undefined") {
+  const pinIfNear = ()=>{ if (nearBottomState) scrollBottom(true); };
+  new ResizeObserver(pinIfNear).observe($("mwrap"));
+  new ResizeObserver(pinIfNear).observe($("messages"));
+}
+// 알림을 눌러 돌아오면 최신 대화를 불러오고 항상 맨 아래에서 시작
+async function enterFromNotification(){
+  if (!me) return;
+  await loadMessages();
+  scrollBottom(true);
+  markRead();
+}
+document.addEventListener("visibilitychange", ()=>{
+  if (document.visibilityState === "hidden") awayFromApp = true;
+  else if (awayFromApp) { awayFromApp = false; enterFromNotification(); }
+});
+window.addEventListener("blur", ()=>{ awayFromApp = true; });
+window.addEventListener("focus", ()=>{
+  if (awayFromApp && document.visibilityState === "visible") {
+    awayFromApp = false;
+    enterFromNotification();
+  }
+});
+window.addEventListener("pageshow", (e)=>{ if (e.persisted) enterFromNotification(); });
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (e)=>{
+    if (e.data && e.data.type === "notification-click") enterFromNotification();
+  });
 }
 
 async function markRead(){
@@ -508,6 +636,52 @@ textEl.addEventListener("keydown", (e)=>{
   if (e.key==="Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); }
 });
 $("send").onclick = sendText;
+function newPending(fields){
+  return Object.assign({
+    tempId: "tmp-" + Date.now() + "-" + Math.random().toString(36).slice(2,8),
+    status: "sending", confirmedId: null, createdAt: new Date().toISOString(),
+    body: null, mediaUrl: null, file: null, caption: "", uploadedPath: null, animated: false,
+  }, fields);
+}
+// 임시 말풍선을 즉시 띄우고 뒤에서 전송한다. 실패하면 재시도 버튼이 뜬다.
+async function dispatchPending(p){
+  p.status = "sending";
+  if (!pendingMessages.some((x)=>x.tempId===p.tempId)) pendingMessages.push(p);
+  await render();
+  scrollBottom(true, true);
+  try {
+    let row;
+    if (p.kind === "text") {
+      const { data, error } = await sb.from("chat_messages")
+        .insert({ sender:me, kind:"text", body:p.body }).select().single();
+      if (error) throw error;
+      row = data;
+    } else {
+      if (!p.uploadedPath) {
+        const blob = p.kind==="photo" ? await compressImage(p.file) : p.file;
+        const ext = (blob.type.split("/")[1]||"bin").replace(/[^a-z0-9]/gi,"");
+        p.uploadedPath = `${me}/${Date.now()}-${Math.random().toString(36).slice(2,10)}.${ext}`;
+        const up = await sb.storage.from("chat-media").upload(p.uploadedPath, blob, { contentType: blob.type });
+        if (up.error) { p.uploadedPath = null; throw up.error; }
+      }
+      const { data, error } = await sb.from("chat_messages").insert({
+        sender:me, kind:p.kind, body:p.caption.trim()||null, media_path:p.uploadedPath,
+      }).select().single();
+      if (error) throw error;
+      row = data;
+    }
+    confirmedIds.add(row.id);
+    p.status = "sent";
+    p.confirmedId = row.id;
+    if (!messages.some((m)=>m.id===row.id)) messages.push(row);
+    notifyPartner(p.kind === "text" ? p.body
+      : (p.caption.trim() || (p.kind==="photo" ? "사진을 보냈어요 📷" : "동영상을 보냈어요 🎬")));
+  } catch {
+    p.status = "failed";
+  }
+  await render();
+  scrollBottom(false, true);
+}
 async function sendText(){
   const body = textEl.value.trim();
   if (!body) return;
@@ -515,9 +689,7 @@ async function sendText(){
   $("send").disabled = true;
   textEl.style.height = "auto";
   $("emoji").classList.add("hidden");
-  const { error } = await sb.from("chat_messages").insert({ sender:me, kind:"text", body });
-  if (error) { notice("메시지를 보내지 못했어요."); textEl.value = body; }
-  else notifyPartner(body);
+  dispatchPending(newPending({ kind:"text", body }));
 }
 
 // 이모티콘
@@ -536,16 +708,20 @@ $("file").addEventListener("change", (e)=>{
   const kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("image/") ? "photo" : null;
   if (!kind) { notice("사진이나 동영상만 보낼 수 있어요."); return; }
   if (file.size > 32*1024*1024) { notice("파일이 너무 커요. 32MB 이하로 보내 주세요."); return; }
-  pendingFile = { file, kind };
-  $("mediaTitle").textContent = kind==="photo" ? "사진 보내기" : "동영상 보내기";
   const url = URL.createObjectURL(file);
+  pendingFile = { file, kind, url };
+  $("mediaTitle").textContent = kind==="photo" ? "사진 보내기" : "동영상 보내기";
   $("mediaPreview").innerHTML = kind==="photo"
     ? `<img src="${url}" alt="보낼 사진 미리보기" />`
     : `<video src="${url}" controls></video>`;
   $("caption").value = "";
   $("mediaSheet").classList.remove("hidden");
 });
-$("mediaCancel").onclick = ()=>{ pendingFile=null; $("mediaSheet").classList.add("hidden"); };
+$("mediaCancel").onclick = ()=>{
+  if (pendingFile) URL.revokeObjectURL(pendingFile.url);
+  pendingFile=null;
+  $("mediaSheet").classList.add("hidden");
+};
 
 async function compressImage(file){
   try {
@@ -560,29 +736,16 @@ async function compressImage(file){
   } catch { return file; }
 }
 
-$("mediaSend").onclick = async ()=>{
+$("mediaSend").onclick = ()=>{
   if (!pendingFile) return;
-  const btn = $("mediaSend");
-  btn.disabled = true; btn.textContent = "보내는 중…";
-  try {
-    const { file, kind } = pendingFile;
-    const blob = kind==="photo" ? await compressImage(file) : file;
-    const ext = (blob.type.split("/")[1]||"bin").replace(/[^a-z0-9]/gi,"");
-    const path = `${me}/${Date.now()}-${Math.random().toString(36).slice(2,10)}.${ext}`;
-    const up = await sb.storage.from("chat-media").upload(path, blob, { contentType: blob.type });
-    if (up.error) throw up.error;
-    const { error } = await sb.from("chat_messages").insert({
-      sender:me, kind, body:$("caption").value.trim()||null, media_path:path,
-    });
-    if (error) throw error;
-    notifyPartner($("caption").value.trim() || (kind==="photo" ? "사진을 보냈어요 📷" : "동영상을 보냈어요 🎬"));
-    pendingFile = null;
-    $("mediaSheet").classList.add("hidden");
-  } catch {
-    notice("파일을 보내지 못했어요. 다시 시도해 주세요.");
-  } finally {
-    btn.disabled = false; btn.textContent = "보내기";
-  }
+  const { file, kind, url } = pendingFile;
+  const caption = $("caption").value;
+  pendingFile = null;
+  $("mediaSheet").classList.add("hidden");
+  // 시트를 바로 닫고 전송 중 말풍선을 띄운다.
+  dispatchPending(newPending({
+    kind, file, mediaUrl: url, caption, body: caption.trim() || null,
+  }));
 };
 
 // 설정
