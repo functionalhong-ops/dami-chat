@@ -59,7 +59,7 @@
   .hint{color:var(--dim);font-size:12px;text-align:center;margin-top:12px;line-height:1.5}
 
   /* chat */
-  #chat{display:flex;flex-direction:column;height:100dvh;background:var(--chat-bg)}
+  #chat{display:flex;flex-direction:column;height:100dvh;height:100svh;background:var(--chat-bg)}
   header{background:var(--header);box-shadow:0 1px 4px rgba(0,0,0,.08);padding-top:env(safe-area-inset-top)}
   .hwrap{max-width:672px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 16px}
   .hwrap .name{font-weight:700;font-size:16px;line-height:1.2}
@@ -192,8 +192,8 @@
     </div>
   </header>
 
-  <div id="messagesWrap">
-    <div id="messages" class="wallpaper">
+  <div id="messagesWrap" class="wallpaper">
+    <div id="messages">
       <div class="mwrap" id="mwrap"></div>
     </div>
     <button type="button" id="scrollDown" class="hidden" aria-label="맨 아래로 이동">⌄</button>
@@ -410,8 +410,22 @@ function subscribe(){
     })
     .on("postgres_changes", { event:"UPDATE", schema:"public", table:"chat_messages" }, async (payload)=>{
       const i = messages.findIndex((m)=>m.id===payload.new.id);
+      const old = i>=0 ? messages[i] : null;
       if (i>=0) messages[i] = payload.new;
-      await render();
+      // 읽음 표시만 바뀐 경우 전체를 다시 그리지 않고 체크만 바꾼다(깜빡임 방지).
+      const onlyReadChanged = old &&
+        old.body === payload.new.body &&
+        old.deleted_at === payload.new.deleted_at &&
+        old.kind === payload.new.kind;
+      if (onlyReadChanged) {
+        const bubble = document.querySelector(`.bubble[data-id="${payload.new.id}"]`);
+        const meta = bubble && bubble.querySelector(".meta");
+        if (meta && payload.new.sender === me) {
+          meta.textContent = fmtTime(payload.new.created_at) + (payload.new.read_at ? " ✓✓" : " ✓");
+        }
+        return;
+      }
+      scheduleRender();
     })
     .on("broadcast", { event:"typing" }, (payload)=>{
       if (payload.payload.slot !== me) { partnerTypingUntil = Date.now()+4000; partnerOnlineAt = Date.now(); updateStatus(); renderTyping(); }
@@ -457,9 +471,25 @@ async function mediaUrl(path){
   return url;
 }
 
+// 여러 이벤트가 몰려도 한 프레임에 한 번만 다시 그린다.
+let renderQueued = false;
+let renderSeq = 0;
+function scheduleRender(){
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(()=>{ renderQueued = false; render(); });
+}
+
 async function render(){
+  const seq = ++renderSeq;
   const wrap = $("mwrap");
   const nearBottom = isNearBottom();
+  // 이미 떠 있는 사진·동영상 요소는 그대로 옮겨 써서 다시 로드되며 깜빡이지 않게 한다.
+  const preservedMedia = new Map();
+  wrap.querySelectorAll("[data-media]").forEach((holder)=>{
+    const node = holder.querySelector("img, video");
+    if (node && holder.dataset.media) preservedMedia.set(holder.dataset.media, node);
+  });
   let html = "";
   const visiblePending = pendingMessages.filter(
     (p) => p.confirmedId == null || !messages.some((m)=>m.id===p.confirmedId));
@@ -529,14 +559,17 @@ async function render(){
     };
   });
 
-  // 미디어 서명 URL 채우기
+  // 미디어 채우기: 기존 요소가 있으면 같은 프레임에 옮겨 붙인다(깜빡임 없음).
   for (const holder of wrap.querySelectorAll("[data-media]")) {
     const path = holder.dataset.media;
     if (!path) continue;
+    const preserved = preservedMedia.get(path);
+    if (preserved) { holder.appendChild(preserved); continue; }
     const url = await mediaUrl(path);
+    if (seq !== renderSeq) return; // 더 새 렌더가 화면을 맡았다
     if (!url) { holder.textContent = "파일을 불러오지 못했어요"; continue; }
     if (holder.dataset.kind === "photo") {
-      holder.innerHTML = `<img src="${url}" alt="사진" loading="lazy" />`;
+      holder.innerHTML = `<img src="${url}" alt="사진" decoding="async" />`;
       holder.querySelector("img").onclick = (e)=>{ e.stopPropagation(); $("lightboxImg").src=url; $("lightbox").classList.remove("hidden"); };
     } else {
       holder.innerHTML = `<video src="${url}" controls playsinline preload="metadata"></video>`;
@@ -559,20 +592,31 @@ async function render(){
 }
 function renderTyping(){
   const row = $("typingRow");
-  if (row) row.classList.toggle("hidden", Date.now() >= partnerTypingUntil);
+  if (!row) return;
+  const show = Date.now() < partnerTypingUntil;
+  if (row.classList.contains("hidden") === !show) return;
+  row.classList.toggle("hidden", !show);
+  if (nearBottomState) scrollBottom(true);
 }
 function isNearBottom(){
   const el = $("messages");
   return el.scrollHeight - el.scrollTop - el.clientHeight < 160;
 }
 let nearBottomState = true;
+let smoothScrollUntil = 0;
 function scrollBottom(force, smooth){
   const el = $("messages");
   if (!force && !isNearBottom()) return;
   nearBottomState = true;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (smooth && !reduce) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  else el.scrollTop = el.scrollHeight;
+  if (smooth && !reduce) {
+    // 부드럽게 이동 중 ResizeObserver가 즉시 고정으로 끼어들면 깜빡인다.
+    smoothScrollUntil = Date.now() + 650;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    setTimeout(()=>{ if (nearBottomState) el.scrollTop = el.scrollHeight; }, 680);
+  } else {
+    el.scrollTop = el.scrollHeight;
+  }
   $("scrollDown").classList.add("hidden");
 }
 $("scrollDown").onclick = ()=>scrollBottom(true, true);
@@ -584,7 +628,10 @@ $("messages").addEventListener("scroll", ()=>{
 });
 // 사진이 늦게 로드되거나 키보드로 영역이 줄어도 맨 아래에 붙어 있게
 if (typeof ResizeObserver !== "undefined") {
-  const pinIfNear = ()=>{ if (nearBottomState) scrollBottom(true); };
+  const pinIfNear = ()=>{
+    if (Date.now() < smoothScrollUntil) return;
+    if (nearBottomState) scrollBottom(true);
+  };
   new ResizeObserver(pinIfNear).observe($("mwrap"));
   new ResizeObserver(pinIfNear).observe($("messages"));
 }
