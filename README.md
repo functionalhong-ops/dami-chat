@@ -27,3 +27,18 @@
 
 - 저장소가 공개라 코드에 Supabase publishable key가 들어 있지만, 이 키는 공개용이고 실제 접근은 RLS 정책이 막아요. 두 사람 계정으로 로그인해야만 메시지와 파일을 읽고 쓸 수 있어요.
 - 사진·동영상은 비공개 버킷에 저장되고 서명 URL(1시간)로만 열려요.
+
+## 푸시알림 설정 (처음 한 번)
+
+홈 화면에 추가한 앱(iOS 16.4+)에서 상대 메시지를 푸시로 받으려면 서버 쪽 설정이 한 번 필요해요.
+
+1. Supabase 대시보드 > SQL Editor에서 `push-setup.sql` 실행 (구독 테이블 생성)
+2. Supabase 대시보드 > Edge Functions > **Deploy a new function** > 이름 `send-push`,
+   `supabase/functions/send-push/index.ts` 내용을 붙여넣고 배포
+3. Edge Functions > Secrets에 아래 3개 등록
+   - `VAPID_PUBLIC_KEY` = `BOFjdasHfRd80J7S99QK78QC5Ci0UM3Or-dAop8RQCPkxk9t-F23Hh8l2Cal_-3DZWbuIsuiJ_nhU3xgyoyswCE`
+   - `VAPID_PRIVATE_KEY` = (비밀키 — 저장소에 없음. Muse에게 물어보면 알려줘요)
+   - `VAPID_SUBJECT` = `mailto:functional.hong@gmail.com`
+4. 각자 홈 화면 앱을 열고 **알림 켜기** 버튼 누르기 (설정 ⋮ 안에도 있어요)
+
+그다음부터 메시지를 보내면 상대 기기로 푸시가 가요. 비밀키는 코드/저장소에 넣지 마세요.

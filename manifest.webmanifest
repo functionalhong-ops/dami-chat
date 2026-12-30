@@ -1,0 +1,1 @@
+{"background_color": "#a8c5a0", "description": "준혁과 담이, 둘만 쓰는 1:1 실시간 채팅", "display": "standalone", "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}], "lang": "ko", "name": "담이랑 채팅", "scope": ".", "short_name": "담이랑", "start_url": ".", "theme_color": "#2aabee"}

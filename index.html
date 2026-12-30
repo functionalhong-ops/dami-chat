@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#2aabee" />
 <title>담이랑 채팅</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💌</text></svg>" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="담이랑" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <style>
   :root{
@@ -175,6 +180,14 @@
 
   <div id="emoji" class="hidden"><div class="ewrap" id="ewrap"></div></div>
 
+  <div id="pushBanner" class="hidden" style="background:var(--header);padding:8px 12px">
+    <div style="max-width:672px;margin:0 auto;display:flex;align-items:center;gap:10px">
+      <span style="flex:1;font-size:14px">🔔 상대 메시지를 푸시알림으로 받을까요?</span>
+      <button type="button" id="pushEnableBtn" style="background:var(--accent);color:#fff;font-weight:700;border-radius:999px;padding:8px 16px;font-size:14px">알림 켜기</button>
+      <button type="button" id="pushDismissBtn" aria-label="알림 안내 닫기" style="color:var(--dim);width:36px;height:36px">✕</button>
+    </div>
+  </div>
+
   <div id="inputbar">
     <div class="iwrap">
       <button type="button" class="iconbtn" id="emojiBtn" aria-label="이모티콘 열기">😊</button>
@@ -215,6 +228,11 @@
       <p class="hidden" id="pwDone" style="color:#16a34a;font-size:14px;font-weight:500;margin-top:12px">비밀번호를 바꿨어요.</p>
       <button class="primary" type="submit">비밀번호 바꾸기</button>
     </form>
+    <div style="margin-top:24px;border:1px solid var(--border);border-radius:16px;padding:16px">
+      <p style="font-weight:700;font-size:14px;margin:0">푸시알림</p>
+      <p class="sub" id="pushStatus" style="margin-top:4px;line-height:1.5">확인 중…</p>
+      <button type="button" id="pushToggleBtn" style="width:100%;border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:15px;border-radius:12px;padding:12px;margin-top:12px">알림 켜기</button>
+    </div>
     <button type="button" class="danger" id="logoutBtn">로그아웃</button>
   </div>
 </div>
@@ -230,6 +248,7 @@ const PEOPLE = {
   dami: { name: "담이", email: "dami@dami-chat.app", color: "#e17076" },
 };
 const TOGETHER_SINCE = new Date(2023, 8, 11);
+const VAPID_PUBLIC_KEY = "BOFjdasHfRd80J7S99QK78QC5Ci0UM3Or-dAop8RQCPkxk9t-F23Hh8l2Cal_-3DZWbuIsuiJ_nhU3xgyoyswCE";
 const EMOJIS = ["😀","😁","😂","🤣","😊","😍","🥰","😘","😎","🤩","😴","🥺","😢","😭","😱","🤔","🙄","😤","🥳","🤗","👍","👎","👏","🙏","💪","🤝","✌️","🤟","👌","🫶","❤️","🧡","💛","💚","💙","💜","🖤","🤍","💖","💕","🔥","✨","🎉","🎂","🌸","🌙","⭐","☀️","🌧️","❄️","🍚","🍜","🍕","🍔","🍗","🍰","☕","🍺","🍓","🍑","🐶","🐱","🐰","🐻","🐼","🦊","🐷","🐸","🦁","🐯","⚽","🎮","🎧","📸","✈️","🚗","🏠","💤","💯","🆗"];
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -327,6 +346,8 @@ async function enterChat(){
   markRead();
   setInterval(updateStatus, 3000);
   updateStatus();
+  swRegistration();
+  refreshPushUI();
 }
 
 async function loadMessages(){
@@ -496,6 +517,7 @@ async function sendText(){
   $("emoji").classList.add("hidden");
   const { error } = await sb.from("chat_messages").insert({ sender:me, kind:"text", body });
   if (error) { notice("메시지를 보내지 못했어요."); textEl.value = body; }
+  else notifyPartner(body);
 }
 
 // 이모티콘
@@ -553,6 +575,7 @@ $("mediaSend").onclick = async ()=>{
       sender:me, kind, body:$("caption").value.trim()||null, media_path:path,
     });
     if (error) throw error;
+    notifyPartner($("caption").value.trim() || (kind==="photo" ? "사진을 보냈어요 📷" : "동영상을 보냈어요 🎬"));
     pendingFile = null;
     $("mediaSheet").classList.add("hidden");
   } catch {
@@ -564,6 +587,7 @@ $("mediaSend").onclick = async ()=>{
 
 // 설정
 $("settingsBtn").onclick = ()=>{
+  refreshPushUI();
   $("settingsInfo").textContent = `${PEOPLE[me].name}으로 로그인 중 · 함께한 지 ${Math.floor((Date.now()-TOGETHER_SINCE)/86400000)+1}일째 💕`;
   $("settingsSheet").classList.remove("hidden");
 };
@@ -589,6 +613,94 @@ $("logoutBtn").onclick = async ()=>{
   location.reload();
 };
 $("lightbox").onclick = ()=>$("lightbox").classList.add("hidden");
+
+// ===== 푸시알림 =====
+function urlBase64ToUint8Array(base64String){
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map((c)=>c.charCodeAt(0)));
+}
+async function swRegistration(){
+  if (!("serviceWorker" in navigator)) return null;
+  try { return await navigator.serviceWorker.register("sw.js"); } catch { return null; }
+}
+function pushSupported(){
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+async function currentSubscription(){
+  const reg = await swRegistration();
+  if (!reg) return null;
+  return reg.pushManager.getSubscription();
+}
+async function refreshPushUI(){
+  const statusEl = $("pushStatus"), btn = $("pushToggleBtn"), banner = $("pushBanner");
+  if (!pushSupported()) {
+    statusEl.textContent = "이 기기/브라우저에서는 푸시알림을 쓸 수 없어요. 아이폰은 홈 화면에 추가한 앱에서 열어야 해요.";
+    btn.classList.add("hidden");
+    banner.classList.add("hidden");
+    return;
+  }
+  const sub = await currentSubscription();
+  if (Notification.permission === "denied") {
+    statusEl.textContent = "알림이 차단돼 있어요. 아이폰 설정 > 알림 > 담이랑에서 허용해 주세요.";
+    btn.classList.add("hidden");
+    banner.classList.add("hidden");
+  } else if (sub) {
+    statusEl.textContent = "알림이 켜져 있어요. 상대가 메시지를 보내면 푸시로 알려드려요.";
+    btn.textContent = "알림 끄기";
+    btn.classList.remove("hidden");
+    banner.classList.add("hidden");
+  } else {
+    statusEl.textContent = "알림이 꺼져 있어요. 켜면 상대 메시지를 푸시로 받을 수 있어요.";
+    btn.textContent = "알림 켜기";
+    btn.classList.remove("hidden");
+    if (!localStorage.getItem("dami-push-banner-dismissed")) banner.classList.remove("hidden");
+  }
+}
+async function enablePush(){
+  if (!pushSupported()) { notice("이 기기에서는 푸시알림을 쓸 수 없어요."); return; }
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") { notice("알림 권한이 필요해요."); refreshPushUI(); return; }
+  const reg = await swRegistration();
+  if (!reg) { notice("서비스워커를 등록하지 못했어요."); return; }
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+    });
+  }
+  const json = sub.toJSON();
+  const { error } = await sb.from("push_subscriptions").upsert(
+    { slot: me, endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth },
+    { onConflict: "endpoint" },
+  );
+  if (error) { notice("구독 저장에 실패했어요. push-setup.sql 실행을 확인해 주세요."); return; }
+  notice("푸시알림을 켰어요 🔔");
+  refreshPushUI();
+}
+async function disablePush(){
+  const sub = await currentSubscription();
+  if (sub) {
+    await sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+    await sub.unsubscribe();
+  }
+  refreshPushUI();
+}
+$("pushEnableBtn").onclick = enablePush;
+$("pushDismissBtn").onclick = ()=>{
+  localStorage.setItem("dami-push-banner-dismissed", "1");
+  $("pushBanner").classList.add("hidden");
+};
+$("pushToggleBtn").onclick = async ()=>{
+  const sub = await currentSubscription();
+  if (sub) disablePush(); else enablePush();
+};
+function notifyPartner(preview){
+  // Edge Function이 상대 구독으로 푸시를 보낸다. 실패해도 채팅에는 영향 없음.
+  sb.functions.invoke("send-push", { body: { preview } }).catch(()=>{});
+}
 
 // 이미 로그인돼 있으면 바로 채팅으로
 (async ()=>{
