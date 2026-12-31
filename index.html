@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#2aabee" />
-<meta name="build-version" content="20261231-5" />
+<meta name="build-version" content="20261231-6" />
 <title>담이랑 채팅</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg?v=2" type="image/svg+xml" />
@@ -1148,8 +1148,22 @@ function resetPanelButtons(){
   $("emojiBtn").setAttribute("aria-expanded", "false");
   $("emojiBtn").setAttribute("aria-label", "이모티콘 열기");
 }
+let keyboardOpen = false;
+// 패널이 열렸거나 키보드가 올라오면 홈 인디케이터 여백을 빼서 빈 틈을 없앤다
+function syncBarPadding(){
+  const panelOpen = ["plusPanel", "emoji"].some((p)=>!$(p).classList.contains("hidden"));
+  document.querySelector(".iwrap").style.paddingBottom =
+    (panelOpen || keyboardOpen) ? "6px" : "";
+}
+if (window.visualViewport) {
+  const onViewportResize = ()=>{
+    keyboardOpen = window.innerHeight - window.visualViewport.height > 80;
+    syncBarPadding();
+  };
+  window.visualViewport.addEventListener("resize", onViewportResize);
+  onViewportResize();
+}
 function closePanels(){
-  document.querySelector(".iwrap").style.paddingBottom = "";
   resetPanelButtons();
   // 열려 있던 패널은 스르륵 내려간 뒤 숨긴다
   const openId = ["plusPanel", "emoji"].find(
@@ -1165,8 +1179,10 @@ function closePanels(){
     panelLeaveTimer = setTimeout(()=>{
       el.classList.add("hidden");
       el.classList.remove("panel-leave");
+      syncBarPadding();
     }, 200);
   }
+  syncBarPadding();
 }
 function openPanel(id){
   const el = $(id);
@@ -1178,12 +1194,11 @@ function openPanel(id){
     if (p !== id) { $(p).classList.add("hidden"); $(p).classList.remove("panel-enter", "panel-leave"); }
   });
   resetPanelButtons();
-  // 패널이 열리면 안전 영역 여백은 패널 쪽에만 둔다(입력바와 패널 사이 빈 띠 방지)
-  document.querySelector(".iwrap").style.paddingBottom = "6px";
   $(id).classList.remove("hidden");
   $(id).classList.remove("panel-enter", "panel-leave");
   void $(id).offsetWidth; // 애니메이션 다시 재생
   $(id).classList.add("panel-enter");
+  syncBarPadding();
   if (id === "plusPanel") {
     $("plusBtn").classList.add("open");
     $("plusBtn").setAttribute("aria-expanded", "true");
