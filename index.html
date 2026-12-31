@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#2aabee" />
-<meta name="build-version" content="20261231-3" />
+<meta name="build-version" content="20261231-4" />
 <title>담이랑 채팅</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg?v=2" type="image/svg+xml" />
@@ -197,10 +197,10 @@
   .theme-preview .pv{max-width:75%;padding:8px 12px;box-shadow:0 1px 2px rgba(0,0,0,.12);font-size:var(--bubble-font,15px);border-radius:var(--bubble-radius,16px)}
   .theme-preview .pv-in{align-self:flex-start;background:var(--bubble-in);color:var(--bubble-in-text,#000);border-bottom-left-radius:calc(var(--bubble-radius,16px)/2.7)}
   .theme-preview .pv-out{align-self:flex-end;background:var(--bubble-out);color:var(--bubble-out-text,#000);border-bottom-right-radius:calc(var(--bubble-radius,16px)/2.7)}
-  .preset-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}
+  .preset-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
   .preset{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid transparent;border-radius:12px;padding:6px}
   .preset.sel{border-color:var(--accent)}
-  .preset .thumb{position:relative;display:block;width:100%;height:44px;border-radius:8px;overflow:hidden}
+  .preset .thumb{position:relative;display:block;width:100%;height:36px;border-radius:8px;overflow:hidden}
   .preset .thumb i{position:absolute;width:24px;height:12px;border-radius:999px;box-shadow:0 1px 2px rgba(0,0,0,.15)}
   .preset .thumb .a{left:4px;top:6px}.preset .thumb .b{right:4px;bottom:6px}
   .preset span{font-size:11px;color:var(--dim)}
@@ -221,6 +221,19 @@
   .sheet{background:var(--surface);width:100%;max-width:448px;border-radius:24px 24px 0 0;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));max-height:92dvh;overflow-y:auto;overscroll-behavior:contain}
   @media(min-width:640px){.sheet{border-radius:24px}}
   .sheet h2{font-size:17px;margin:0}
+  #settingsSheet .sheet{background:var(--sheet-bg,var(--surface));color:var(--sheet-text,var(--text));animation:sheetup .3s cubic-bezier(.32,.72,0,1) both}
+  @keyframes sheetup{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+  #settingsSheet .sub{color:var(--sheet-dim,var(--dim))}
+  #settingsSheet label{color:var(--sheet-dim,var(--dim))}
+  #settingsSheet .field{background:var(--sheet-field,var(--bg));border-color:var(--sheet-border,var(--border));color:var(--sheet-text,var(--text))}
+  #settingsSheet .rules{color:var(--sheet-dim,var(--dim))}
+  #settingsSheet .preset span{color:var(--sheet-dim,var(--dim))}
+  #settingsSheet .chipbtn{background:var(--sheet-field,var(--bg));color:var(--sheet-dim,var(--dim));border-color:var(--sheet-border,var(--border))}
+  #settingsSheet .chipbtn.sel{background:var(--accent);color:var(--on-accent,#fff);border-color:var(--accent)}
+  #settingsSheet .color-field{color:var(--sheet-dim,var(--dim))}
+  #settingsSheet .slider-row{color:var(--sheet-dim,var(--dim))}
+  #settingsSheet .chev{display:inline-block;transition:transform .3s cubic-bezier(.32,.72,0,1)}
+  #settingsSheet [aria-expanded="true"] .chev{transform:rotate(180deg)}
   .sheet .head{display:flex;justify-content:space-between;align-items:center}
   .sheet img,.sheet video{width:100%;max-height:50dvh;object-fit:contain;border-radius:16px;margin-top:12px}
   .danger{width:100%;border:1px solid #fecaca;color:#ef4444;font-weight:700;font-size:16px;border-radius:12px;padding:12px;margin-top:24px}
@@ -405,74 +418,86 @@
 <div id="settingsSheet" class="overlay hidden" role="dialog" aria-label="설정">
   <div class="sheet">
     <div class="head"><h2>설정</h2><button type="button" class="iconbtn" id="settingsClose" aria-label="설정 닫기">✕</button></div>
-    <p class="sub" id="settingsInfo"></p>
 
-    <section aria-label="내 프로필 사진">
-      <p style="font-weight:700;font-size:14px;margin:20px 0 0">내 프로필 사진</p>
-      <div style="display:flex;align-items:center;gap:16px;margin-top:12px">
+    <section aria-label="내 프로필" style="margin-top:8px">
+      <div style="display:flex;align-items:center;gap:12px">
         <span id="myAvatarPreview"></span>
-        <div style="flex:1;display:flex;flex-direction:column;gap:8px">
-          <button type="button" id="avatarChangeBtn" style="background:var(--accent);color:var(--on-accent,#fff);font-weight:700;font-size:14px;border-radius:12px;padding:10px">📷 사진 바꾸기</button>
-          <button type="button" id="avatarRemoveBtn" class="hidden" style="border:1px solid var(--border);color:var(--dim);font-size:14px;border-radius:12px;padding:10px">기본 아바타로 되돌리기</button>
+        <div style="flex:1;min-width:0">
+          <p id="myName" style="font-weight:700;font-size:16px;margin:0"></p>
+          <p class="sub" id="myDays" style="font-size:13px"></p>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
+          <button type="button" id="avatarChangeBtn" style="background:var(--accent);color:var(--on-accent,#fff);font-weight:700;font-size:13px;border-radius:999px;padding:8px 14px">사진 바꾸기</button>
+          <button type="button" id="avatarRemoveBtn" class="hidden" style="color:var(--sheet-dim,var(--dim));font-size:12px;padding:4px 8px">기본으로 되돌리기</button>
         </div>
       </div>
-      <p class="sub" style="margin-top:8px">바꾸면 상대 화면의 상단과 말풍선 옆에도 바로 보여요.</p>
       <input type="file" id="avatarFile" accept="image/*" class="hidden" aria-label="프로필 사진 고르기" />
       <p class="err hidden" id="avatarErr" role="alert"></p>
     </section>
 
-    <section aria-label="테마 꾸미기">
-      <p style="font-weight:700;font-size:14px;margin:20px 0 0">🎨 테마 꾸미기</p>
-      <p class="sub" style="margin-top:4px">내 화면에만 적용돼요. 상대 화면은 상대가 꾸민 대로 보여요.</p>
-      <div class="theme-preview" id="themePreview">
-        <span class="pv pv-in">오늘 뭐해? 💕</span>
-        <span class="pv pv-out">너 생각 중 ㅎㅎ</span>
+    <section aria-label="테마 꾸미기" style="margin-top:24px">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <p style="font-weight:700;font-size:14px;margin:0">테마</p>
+        <button type="button" id="themeDetailBtn" aria-expanded="false" style="display:flex;align-items:center;gap:2px;color:var(--sheet-dim,var(--dim));font-size:13px;padding:4px 0 4px 8px">자세히 꾸미기 <span class="chev">⌄</span></button>
       </div>
       <div class="preset-grid" id="presetGrid" role="group" aria-label="테마 고르기"></div>
 
-      <p style="font-weight:600;font-size:14px;margin:16px 0 0">배경 패턴</p>
-      <div class="chips" id="patternChips" role="group" aria-label="배경 패턴 고르기"></div>
+      <div id="themeDetail" class="hidden">
+        <p style="font-weight:600;font-size:14px;margin:16px 0 0">배경 패턴</p>
+        <div class="chips" id="patternChips" role="group" aria-label="배경 패턴 고르기"></div>
 
-      <p style="font-weight:600;font-size:14px;margin:16px 0 0">색상 직접 고르기</p>
-      <div class="color-grid" id="colorGrid"></div>
+        <p style="font-weight:600;font-size:14px;margin:16px 0 0">색상 직접 고르기</p>
+        <div class="color-grid" id="colorGrid"></div>
 
-      <div style="display:flex;gap:8px;margin-top:16px">
-        <button type="button" id="photoBgBtn" style="flex:1;border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:14px;border-radius:12px;padding:10px">📷 내 사진으로 배경 바꾸기</button>
-        <button type="button" id="photoBgClear" class="hidden" style="border:1px solid var(--border);color:var(--dim);font-size:14px;border-radius:12px;padding:10px 14px">사진 지우기</button>
+        <div style="display:flex;gap:8px;margin-top:16px">
+          <button type="button" id="photoBgBtn" style="flex:1;border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:14px;border-radius:12px;padding:10px">📷 내 사진으로 배경 바꾸기</button>
+          <button type="button" id="photoBgClear" class="hidden" style="border:1px solid var(--sheet-border,var(--border));color:var(--sheet-dim,var(--dim));font-size:14px;border-radius:12px;padding:10px 14px">사진 지우기</button>
+        </div>
+        <input type="file" id="photoBgFile" accept="image/*" class="hidden" aria-label="배경 사진 고르기" />
+        <p class="err hidden" id="photoBgErr" role="alert"></p>
+
+        <label class="slider-row"><span class="lab"><span>배경 어둡게</span><span id="dimVal"></span></span>
+          <input type="range" id="dimRange" min="0" max="60" aria-label="배경 어둡게" /></label>
+        <label class="slider-row"><span class="lab"><span>말풍선 둥글기</span><span id="radiusVal"></span></span>
+          <input type="range" id="radiusRange" min="6" max="26" aria-label="말풍선 둥글기" /></label>
+        <label class="slider-row"><span class="lab"><span>글자 크기</span><span id="fontVal"></span></span>
+          <input type="range" id="fontRange" min="13" max="18" aria-label="글자 크기" /></label>
+
+        <button type="button" id="themeReset" style="width:100%;border:1px solid var(--sheet-border,var(--border));color:var(--sheet-dim,var(--dim));font-size:14px;border-radius:12px;padding:10px;margin-top:16px">기본 테마로 되돌리기</button>
       </div>
-      <input type="file" id="photoBgFile" accept="image/*" class="hidden" aria-label="배경 사진 고르기" />
-      <p class="err hidden" id="photoBgErr" role="alert"></p>
-
-      <label class="slider-row"><span class="lab"><span>배경 어둡게</span><span id="dimVal"></span></span>
-        <input type="range" id="dimRange" min="0" max="60" aria-label="배경 어둡게" /></label>
-      <label class="slider-row"><span class="lab"><span>말풍선 둥글기</span><span id="radiusVal"></span></span>
-        <input type="range" id="radiusRange" min="6" max="26" aria-label="말풍선 둥글기" /></label>
-      <label class="slider-row"><span class="lab"><span>글자 크기</span><span id="fontVal"></span></span>
-        <input type="range" id="fontRange" min="13" max="18" aria-label="글자 크기" /></label>
-
-      <button type="button" id="themeReset" style="width:100%;border:1px solid var(--border);color:var(--dim);font-size:14px;border-radius:12px;padding:10px;margin-top:16px">기본 테마로 되돌리기</button>
     </section>
 
-    <form id="pwForm" novalidate>
-      <p style="font-weight:700;font-size:14px;margin:20px 0 0">비밀번호 바꾸기</p>
-      <label for="newPw">새 비밀번호</label>
-      <input id="newPw" class="field" type="password" autocomplete="new-password" />
-      <ul class="rules" id="newRules">
-        <li data-rule="len">○ 8자 이상</li>
-        <li data-rule="alpha">○ 영문 포함</li>
-        <li data-rule="num">○ 숫자 포함</li>
-        <li data-rule="special">○ 특수기호 포함</li>
-      </ul>
-      <p class="err hidden" id="pwErr" role="alert"></p>
-      <p class="hidden" id="pwDone" style="color:#16a34a;font-size:14px;font-weight:500;margin-top:12px">비밀번호를 바꿨어요.</p>
-      <button class="primary" type="submit">비밀번호 바꾸기</button>
-    </form>
-    <div style="margin-top:24px;border:1px solid var(--border);border-radius:16px;padding:16px">
-      <p style="font-weight:700;font-size:14px;margin:0">푸시알림</p>
-      <p class="sub" id="pushStatus" style="margin-top:4px;line-height:1.5">확인 중…</p>
-      <button type="button" id="pushToggleBtn" style="width:100%;border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:15px;border-radius:12px;padding:12px;margin-top:12px">알림 켜기</button>
+    <div style="margin-top:24px;border-top:1px solid var(--sheet-border,var(--border));padding-top:16px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div style="flex:1;min-width:0">
+          <p style="font-weight:700;font-size:14px;margin:0">푸시알림</p>
+          <p class="sub" id="pushStatus" style="font-size:13px;line-height:1.45">확인 중…</p>
+        </div>
+        <button type="button" id="pushToggleBtn" style="flex-shrink:0;border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:13px;border-radius:999px;padding:8px 14px">알림 켜기</button>
+      </div>
     </div>
-    <button type="button" class="danger" id="logoutBtn">로그아웃</button>
+
+    <div style="margin-top:16px;border-top:1px solid var(--sheet-border,var(--border));padding-top:16px">
+      <button type="button" id="pwToggleBtn" aria-expanded="false" style="display:flex;width:100%;align-items:center;justify-content:space-between;padding:4px 0;text-align:left">
+        <span style="font-weight:700;font-size:14px">비밀번호 바꾸기</span>
+        <span class="chev" style="color:var(--sheet-dim,var(--dim))">⌄</span>
+      </button>
+      <form id="pwForm" class="hidden" novalidate>
+        <label for="newPw">새 비밀번호</label>
+        <input id="newPw" class="field" type="password" autocomplete="new-password" />
+        <ul class="rules hidden" id="newRules">
+          <li data-rule="len">○ 8자 이상</li>
+          <li data-rule="alpha">○ 영문 포함</li>
+          <li data-rule="num">○ 숫자 포함</li>
+          <li data-rule="special">○ 특수기호 포함</li>
+        </ul>
+        <p class="err hidden" id="pwErr" role="alert"></p>
+        <p class="hidden" id="pwDone" style="color:#16a34a;font-size:14px;font-weight:500;margin-top:12px">비밀번호를 바꿨어요.</p>
+        <button class="primary" type="submit">비밀번호 바꾸기</button>
+      </form>
+    </div>
+
+    <button type="button" id="logoutBtn" style="width:100%;color:#ef4444;font-weight:700;font-size:15px;padding:10px;margin-top:20px">로그아웃</button>
   </div>
 </div>
 
@@ -1417,8 +1442,8 @@ function avatarHtml(slot, kind){
       : `<span class="msg-avatar-fallback" style="background:${person.color}">${person.name[0]}</span>`;
   }
   return url
-    ? `<img src="${url}" alt="${person.name} 프로필 사진" style="width:72px;height:72px;border-radius:50%;object-fit:cover;display:block" />`
-    : `<span class="avatar" style="background:${person.color};width:72px;height:72px;font-size:30px">${person.name[0]}</span>`;
+    ? `<img src="${url}" alt="${person.name} 프로필 사진" style="width:52px;height:52px;border-radius:50%;object-fit:cover;display:block" />`
+    : `<span class="avatar" style="background:${person.color};width:52px;height:52px;font-size:22px">${person.name[0]}</span>`;
 }
 function paintAvatars(){
   const partner = PEOPLE[partnerSlot()];
@@ -1672,6 +1697,12 @@ function applyTheme(){
   set("--input-bg", navText ? (navText==="#ffffff" ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.85)") : null);
   set("--input-text", navText);
   set("--input-border", navText ? (navText==="#ffffff" ? "rgba(255,255,255,.2)" : "rgba(0,0,0,.08)") : null);
+  // 설정 화면 배경도 테마 색으로
+  set("--sheet-bg", nav);
+  set("--sheet-text", navText);
+  set("--sheet-dim", navText ? (navText==="#ffffff" ? "rgba(255,255,255,.65)" : "rgba(0,0,0,.55)") : null);
+  set("--sheet-border", navText ? (navText==="#ffffff" ? "rgba(255,255,255,.18)" : "rgba(0,0,0,.1)") : null);
+  set("--sheet-field", navText ? (navText==="#ffffff" ? "rgba(255,255,255,.12)" : "rgba(255,255,255,.65)") : null);
   const edgeColor = nav || (theme.bg && theme.bg.startsWith("#") ? theme.bg : null);
   if (edgeColor) {
     document.querySelector('meta[name="theme-color"]').content = edgeColor;
@@ -1691,11 +1722,6 @@ function saveTheme(){
 function patchTheme(p){ theme = Object.assign({}, theme, { presetId:"custom" }, p); saveTheme(); }
 
 function paintThemeUI(){
-  const preview = $("themePreview");
-  if (!preview) return;
-  if (theme.photo) { preview.style.backgroundImage = `url(${theme.photo})`; preview.style.backgroundSize = "cover"; preview.style.backgroundPosition = "center"; preview.style.background = ""; }
-  else if (theme.bg) { preview.style.background = theme.bg; preview.style.backgroundImage = ""; }
-  else { preview.style.background = "var(--chat-bg)"; preview.style.backgroundImage = ""; }
   document.querySelectorAll("#presetGrid .preset").forEach((b)=>b.classList.toggle("sel", b.dataset.preset === theme.presetId));
   document.querySelectorAll("#patternChips .chipbtn").forEach((b)=>b.classList.toggle("sel", b.dataset.pattern === theme.pattern));
   $("photoBgClear").classList.toggle("hidden", !theme.photo);
@@ -1766,11 +1792,25 @@ applyTheme();
 // 설정
 $("settingsBtn").onclick = ()=>{
   refreshPushUI();
-  $("settingsInfo").textContent = `${PEOPLE[me].name}으로 로그인 중 · 함께한 지 ${Math.floor((Date.now()-TOGETHER_SINCE)/86400000)+1}일째 💕`;
+  $("myName").textContent = PEOPLE[me].name;
+  $("myDays").textContent = `함께한 지 ${Math.floor((Date.now()-TOGETHER_SINCE)/86400000)+1}일째 💕`;
   $("settingsSheet").classList.remove("hidden");
 };
 $("settingsClose").onclick = ()=>$("settingsSheet").classList.add("hidden");
-$("newPw").addEventListener("input",(e)=>paintRules($("newRules"), e.target.value));
+$("themeDetailBtn").onclick = ()=>{
+  const detail = $("themeDetail");
+  const open = detail.classList.toggle("hidden") === false;
+  $("themeDetailBtn").setAttribute("aria-expanded", String(open));
+};
+$("pwToggleBtn").onclick = ()=>{
+  const form = $("pwForm");
+  const open = form.classList.toggle("hidden") === false;
+  $("pwToggleBtn").setAttribute("aria-expanded", String(open));
+};
+$("newPw").addEventListener("input",(e)=>{
+  $("newRules").classList.toggle("hidden", !e.target.value);
+  paintRules($("newRules"), e.target.value);
+});
 $("pwForm").addEventListener("submit", async (e)=>{
   e.preventDefault();
   $("pwErr").classList.add("hidden"); $("pwDone").classList.add("hidden");
@@ -1814,23 +1854,23 @@ async function currentSubscription(){
 async function refreshPushUI(){
   const statusEl = $("pushStatus"), btn = $("pushToggleBtn"), banner = $("pushBanner");
   if (!pushSupported()) {
-    statusEl.textContent = "이 기기/브라우저에서는 푸시알림을 쓸 수 없어요. 아이폰은 홈 화면에 추가한 앱에서 열어야 해요.";
+    statusEl.textContent = "이 기기에서는 쓸 수 없어요. 홈 화면 앱에서 열어 주세요.";
     btn.classList.add("hidden");
     banner.classList.add("hidden");
     return;
   }
   const sub = await currentSubscription();
   if (Notification.permission === "denied") {
-    statusEl.textContent = "알림이 차단돼 있어요. 아이폰 설정 > 알림 > 담이랑에서 허용해 주세요.";
+    statusEl.textContent = "차단돼 있어요. 아이폰 설정에서 허용해 주세요.";
     btn.classList.add("hidden");
     banner.classList.add("hidden");
   } else if (sub) {
-    statusEl.textContent = "알림이 켜져 있어요. 상대가 메시지를 보내면 푸시로 알려드려요.";
+    statusEl.textContent = "켜져 있어요";
     btn.textContent = "알림 끄기";
     btn.classList.remove("hidden");
     banner.classList.add("hidden");
   } else {
-    statusEl.textContent = "알림이 꺼져 있어요. 켜면 상대 메시지를 푸시로 받을 수 있어요.";
+    statusEl.textContent = "꺼져 있어요";
     btn.textContent = "알림 켜기";
     btn.classList.remove("hidden");
     if (!localStorage.getItem("dami-push-banner-dismissed")) banner.classList.remove("hidden");
