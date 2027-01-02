@@ -2,9 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
 <meta name="theme-color" content="#2aabee" />
-<meta name="build-version" content="20261231-6" />
+<meta name="build-version" content="20270102-1" />
 <title>담이랑 채팅</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg?v=2" type="image/svg+xml" />
@@ -118,6 +118,7 @@
   .bubble video{width:240px;aspect-ratio:4/3;object-fit:cover;background:#000}
   .bubble>img{width:240px;aspect-ratio:4/3;object-fit:cover;background:rgba(0,0,0,.08)}
   .bubble .caption{padding:6px 8px 4px}
+  .bubble a,#mvCaption a{color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:2px;word-break:break-all}
   .meta{font-size:11px;margin-left:8px;white-space:nowrap}
   .mine .meta{color:var(--meta-out)} .theirs .meta{color:var(--meta-in)}
   .bigemoji{font-size:60px;line-height:1.1;background:none!important;box-shadow:none!important;padding:0}
@@ -552,6 +553,30 @@ const signedUrlCache = new Map();
 
 const partnerSlot = () => (me === "junhyeok" ? "dami" : "junhyeok");
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// 메시지 속 링크를 눌러서 열 수 있게 바꾼다. http(s)://, www., youtube.com 같은
+// 주소만 잡고, 뒤에 붙은 문장부호와 한글 조사는 링크에서 떼어낸다.
+const URL_PATTERN = /(https?:\/\/[A-Za-z0-9\-._~:/?#@!$&()*+,;=%[\]]+|www\.[A-Za-z0-9\-._~:/?#@!$&()*+,;=%[\]]+|(?:[a-zA-Z0-9-]+\.)+(?:com|net|org|io|co|kr|me|tv|gg|app|dev|be|gl|ly|site|link|xyz|info|biz|edu|gov)(?:[/?#][A-Za-z0-9\-._~:/?#@!$&()*+,;=%[\]]*)?)/g;
+function linkify(text){
+  let html = "", last = 0;
+  for (const match of text.matchAll(URL_PATTERN)) {
+    const raw = match[0], start = match.index;
+    // 이메일 주소의 도메인 부분(a@gmail.com)은 링크로 만들지 않는다.
+    const prev = start > 0 ? text[start - 1] : "";
+    if (prev && /[A-Za-z0-9@]/.test(prev) && !/^https?:\/\//i.test(raw)) continue;
+    let url = raw;
+    while (url.length > 0 && /[.,!?;:'")\]}]/.test(url[url.length - 1])) {
+      const tail = url[url.length - 1];
+      if (tail === ")" && url.split("(").length >= url.split(")").length) break;
+      url = url.slice(0, -1);
+    }
+    if (!url) continue;
+    html += esc(text.slice(last, start));
+    const href = /^https?:\/\//i.test(url) ? url : "https://" + url;
+    html += `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`;
+    last = start + url.length;
+  }
+  return html + esc(text.slice(last));
+}
 
 function pwRules(pw){
   return { len: pw.length>=8, alpha:/[A-Za-z]/.test(pw), num:/[0-9]/.test(pw), special:/[^A-Za-z0-9]/.test(pw) };
@@ -804,9 +829,9 @@ async function render(){
       html += `<div class="bubble deleted">삭제된 메시지예요</div>`;
     } else if (m.kind === "text") {
       const big = isEmojiOnly(m.body||"");
-      html += `<div class="bubble${big?" bigemoji":""}" data-id="${m.id}">${quoteHtml(m)}${esc(m.body||"")}${meta}</div>`;
+      html += `<div class="bubble${big?" bigemoji":""}" data-id="${m.id}">${quoteHtml(m)}${big ? esc(m.body||"") : linkify(m.body||"")}${meta}</div>`;
     } else {
-      html += `<div class="bubble media" data-id="${m.id}">${quoteHtml(m)}<span data-media="${esc(m.media_path||"")}" data-kind="${m.kind}"></span>${m.body?`<div class="caption">${esc(m.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
+      html += `<div class="bubble media" data-id="${m.id}">${quoteHtml(m)}<span data-media="${esc(m.media_path||"")}" data-kind="${m.kind}"></span>${m.body?`<div class="caption">${linkify(m.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
     }
     const msgReactions = reactions[m.id] || [];
     if (!m.deleted_at && msgReactions.length > 0) {
@@ -828,11 +853,11 @@ async function render(){
     html += `<div class="msg mine${p.animated ? "" : " enter-mine"}${p.status === "sending" ? " pending" : ""}">`;
     if (p.kind === "text") {
       const big = isEmojiOnly(p.body||"");
-      html += `<div class="bubble${big?" bigemoji":""}">${pendingQuoteHtml(p)}${esc(p.body||"")}${meta}</div>`;
+      html += `<div class="bubble${big?" bigemoji":""}">${pendingQuoteHtml(p)}${big ? esc(p.body||"") : linkify(p.body||"")}${meta}</div>`;
     } else if (p.kind === "photo") {
-      html += `<div class="bubble media">${pendingQuoteHtml(p)}<img src="${p.mediaUrl}" alt="보내는 중인 사진" />${p.body?`<div class="caption">${esc(p.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
+      html += `<div class="bubble media">${pendingQuoteHtml(p)}<img src="${p.mediaUrl}" alt="보내는 중인 사진" />${p.body?`<div class="caption">${linkify(p.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
     } else {
-      html += `<div class="bubble media">${pendingQuoteHtml(p)}<span style="position:relative;display:block"><video src="${p.mediaUrl}#t=0.1" muted playsinline preload="metadata" style="background:#000"></video><span class="play-badge"><i>▶</i></span></span>${p.body?`<div class="caption">${esc(p.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
+      html += `<div class="bubble media">${pendingQuoteHtml(p)}<span style="position:relative;display:block"><video src="${p.mediaUrl}#t=0.1" muted playsinline preload="metadata" style="background:#000"></video><span class="play-badge"><i>▶</i></span></span>${p.body?`<div class="caption">${linkify(p.body)}${meta}</div>`:`<div class="caption" style="text-align:right">${meta}</div>`}</div>`;
     }
     if (p.status === "failed") {
       html += `<div class="failrow"><span>보내지 못했어요</span><button type="button" class="retry" data-retry="${p.tempId}">다시 보내기</button><button type="button" class="discard" data-discard="${p.tempId}" aria-label="실패한 메시지 지우기">✕</button></div>`;
@@ -909,9 +934,10 @@ async function render(){
   wrap.querySelectorAll(".bubble[data-id]").forEach((b)=>{
     const m = messages.find((x)=>x.id===Number(b.dataset.id));
     if (!m || m.deleted_at) return;
-    if (m.kind === "text") b.onclick = ()=>{ selectedId = selectedId===m.id?null:m.id; render(); };
+    if (m.kind === "text") b.onclick = (e)=>{ if (e.target.closest("a")) return; selectedId = selectedId===m.id?null:m.id; render(); };
     let pressTimer = null;
-    b.addEventListener("pointerdown", ()=>{
+    b.addEventListener("pointerdown", (e)=>{
+      if (e.target.closest("a")) return;
       pressTimer = setTimeout(()=>{ if (selectedId !== m.id) { selectedId = m.id; render(); } }, 450);
     });
     ["pointerup","pointerleave","pointercancel"].forEach((ev)=>b.addEventListener(ev, ()=>clearTimeout(pressTimer)));
@@ -1149,19 +1175,39 @@ function resetPanelButtons(){
   $("emojiBtn").setAttribute("aria-label", "이모티콘 열기");
 }
 let keyboardOpen = false;
-// 패널이 열렸거나 키보드가 올라오면 홈 인디케이터 여백을 빼서 빈 틈을 없앤다
+// 패널이 열렸거나 키보드가 올라오면 홈 인디케이터 여백을 빼서 빈 틈을 없앤다.
+// 패널·시트 아래 여백도 키보드 위에서는 중복으로 들어가지 않게 같이 뺀다.
 function syncBarPadding(){
   const panelOpen = ["plusPanel", "emoji"].some((p)=>!$(p).classList.contains("hidden"));
   document.querySelector(".iwrap").style.paddingBottom =
     (panelOpen || keyboardOpen) ? "6px" : "";
+  ["plusPanel", "emoji"].forEach((id)=>{
+    $(id).style.paddingBottom = keyboardOpen ? "0px" : "";
+  });
+  document.querySelectorAll(".sheet").forEach((sheet)=>{
+    sheet.style.paddingBottom = keyboardOpen ? "20px" : "";
+  });
 }
+// 키보드 대응: 채팅 화면 높이를 visualViewport(실제로 보이는 영역)에 맞춘다.
+// 키보드가 올라오면 메시지 영역만 줄고 입력바는 키보드 바로 위에 붙으며,
+// iOS가 페이지를 밀어 올린 만큼(offsetTop) 같이 이동해 헤더가 사라지지 않는다.
 if (window.visualViewport) {
-  const onViewportResize = ()=>{
-    keyboardOpen = window.innerHeight - window.visualViewport.height > 80;
-    syncBarPadding();
+  const vv = window.visualViewport;
+  let viewportRaf = 0;
+  const applyViewport = ()=>{
+    cancelAnimationFrame(viewportRaf);
+    viewportRaf = requestAnimationFrame(()=>{
+      const chat = $("chat");
+      chat.style.height = vv.height + "px";
+      chat.style.transform = vv.offsetTop > 0 ? `translateY(${vv.offsetTop}px)` : "";
+      keyboardOpen = window.innerHeight - vv.height > 80;
+      syncBarPadding();
+      if (keyboardOpen && nearBottomState) scrollBottom(true);
+    });
   };
-  window.visualViewport.addEventListener("resize", onViewportResize);
-  onViewportResize();
+  vv.addEventListener("resize", applyViewport);
+  vv.addEventListener("scroll", applyViewport);
+  applyViewport();
 }
 function closePanels(){
   resetPanelButtons();
@@ -1238,14 +1284,12 @@ $("ewrap").querySelectorAll("button").forEach((b)=>{
 });
 $("emojiBtn").onclick = ()=>openPanel("emoji");
 
-// 파일 (사진 앨범 + 카메라)
-function onPickFile(e){
-  const file = e.target.files[0];
-  e.target.value = "";
-  if (!file) return;
+// 파일 (사진 앨범 + 카메라 + 붙여넣기)
+function acceptFile(file){
   const kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("image/") ? "photo" : null;
-  if (!kind) { notice("사진이나 동영상만 보낼 수 있어요."); return; }
-  if (file.size > 32*1024*1024) { notice("파일이 너무 커요. 32MB 이하로 보내 주세요."); return; }
+  if (!kind) { notice("사진이나 동영상만 보낼 수 있어요."); return false; }
+  if (file.size > 32*1024*1024) { notice("파일이 너무 커요. 32MB 이하로 보내 주세요."); return false; }
+  if (pendingFile) URL.revokeObjectURL(pendingFile.url);
   const url = URL.createObjectURL(file);
   pendingFile = { file, kind, url };
   $("mediaTitle").textContent = kind==="photo" ? "사진 보내기" : "동영상 보내기";
@@ -1254,7 +1298,45 @@ function onPickFile(e){
     : `<video src="${url}" controls></video>`;
   $("caption").value = "";
   $("mediaSheet").classList.remove("hidden");
+  return true;
 }
+function onPickFile(e){
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (file) acceptFile(file);
+}
+// 이미지·동영상을 복사해서 붙여넣으면 첨부 미리보기가 뜬다.
+// 글자만 붙여넣을 때는 평소대로 입력창에 들어간다.
+function handlePasteFiles(clipboardData){
+  if (!clipboardData) return false;
+  let files = Array.from(clipboardData.files).filter(
+    (f)=>f.type.startsWith("image/") || f.type.startsWith("video/"));
+  if (files.length === 0) {
+    files = Array.from(clipboardData.items)
+      .filter((item)=>item.kind === "file" &&
+        (item.type.startsWith("image/") || item.type.startsWith("video/")))
+      .map((item)=>item.getAsFile())
+      .filter(Boolean);
+  }
+  if (files.length === 0) return false;
+  if (acceptFile(files[0]) && files.length > 1) {
+    notice("한 번에 하나씩만 보낼 수 있어요. 첫 파일만 골랐어요.");
+  }
+  return true;
+}
+textEl.addEventListener("paste", (e)=>{
+  if (handlePasteFiles(e.clipboardData)) e.preventDefault();
+});
+// 입력창에 포커스가 없을 때(데스크톱 등) 붙여넣어도 첨부로 받는다.
+// 다른 입력칸에 붙여넣는 중이거나 시트·뷰어가 열려 있으면 건드리지 않는다.
+document.addEventListener("paste", (e)=>{
+  if (e.target.closest && e.target.closest("input, textarea, [contenteditable]")) return;
+  if ($("chat").classList.contains("hidden")) return;
+  const sheetOpen = ["mediaSheet", "settingsSheet", "mediaViewer"]
+    .some((id)=>!$(id).classList.contains("hidden"));
+  if (sheetOpen) return;
+  if (handlePasteFiles(e.clipboardData)) e.preventDefault();
+});
 $("file").addEventListener("change", onPickFile);
 $("cameraFile").addEventListener("change", onPickFile);
 $("mediaCancel").onclick = ()=>{
@@ -1409,7 +1491,7 @@ function openMediaViewer(media){
       body.classList.toggle("zoomed", img.classList.contains("zoomed"));
     };
   }
-  $("mvCaption").textContent = media.caption || "";
+  $("mvCaption").innerHTML = media.caption ? linkify(media.caption) : "";
   $("mvHint").textContent = media.kind === "photo" ? "사진을 누르면 확대돼요" : "";
   $("mvFoot").classList.toggle("hidden", !media.caption && media.kind !== "photo");
   $("mvDownload").textContent = "⬇ 다운로드";
