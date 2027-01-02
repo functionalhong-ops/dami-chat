@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
 <meta name="theme-color" content="#2aabee" />
-<meta name="build-version" content="20270102-3" />
+<meta name="build-version" content="20270102-4" />
 <title>담이랑 채팅</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg?v=2" type="image/svg+xml" />
@@ -243,7 +243,18 @@
   .danger{width:100%;border:1px solid #fecaca;color:#ef4444;font-weight:700;font-size:16px;border-radius:12px;padding:12px;margin-top:24px}
   #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
   #lightbox img{max-width:100%;max-height:100%;object-fit:contain}
+  /* 초기 로딩: 로그인 화면 번쩍임 없이 부드럽게 */
+  #boot{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:var(--chat-bg);z-index:60}
+  html.booting #boot{display:flex}
+  html.booting #login{visibility:hidden}
+  .loading-chip{display:flex;align-items:center;gap:10px;background:var(--chip);color:#fff;font-size:14px;font-weight:500;border-radius:999px;padding:10px 16px}
+  .chat-loading{display:flex;flex:1;align-items:center;justify-content:center;padding:64px 0}
+  @keyframes chatfade{from{opacity:0}to{opacity:1}}
+  #chat{animation:chatfade .25s ease both}
+  .mwrap{min-height:100%}
+  @media (prefers-reduced-motion:reduce){#chat{animation:none}}
 </style>
+<script>try{if(localStorage.getItem("dami-chat-slot")){document.documentElement.classList.add("booting");setTimeout(function(){document.documentElement.classList.remove("booting")},8000)}}catch(e){}</script>
 </head>
 <body>
 
@@ -284,6 +295,8 @@
   </div>
 </main>
 
+<div id="boot" role="status" aria-label="불러오는 중"><span class="loading-chip"><span class="spinner" aria-hidden="true"></span>불러오는 중…</span></div>
+
 <!-- 채팅 -->
 <div id="chat" class="hidden">
   <header>
@@ -304,7 +317,7 @@
   <div id="messagesWrap" class="wallpaper">
     <div id="patternOverlay"></div><div id="dimOverlay"></div>
     <div id="messages">
-      <div class="mwrap" id="mwrap"></div>
+      <div class="mwrap" id="mwrap"><div class="chat-loading" role="status" aria-label="대화를 불러오는 중"><span class="loading-chip"><span class="spinner" aria-hidden="true"></span>대화를 불러오는 중…</span></div></div>
     </div>
     <button type="button" id="scrollDown" class="hidden" aria-label="맨 아래로 이동">⌄</button>
     <button type="button" id="newMsgPill" class="hidden" aria-label="새 메시지 보기"></button>
@@ -647,15 +660,17 @@ $("loginForm").addEventListener("submit", async (e)=>{
 async function enterChat(){
   $("login").classList.add("hidden");
   $("chat").classList.remove("hidden");
+  document.documentElement.classList.remove("booting");
+  // 처음부터 패널 닫은 상태와 같은 하단 여백으로 시작한다
+  applyViewport();
+  syncBarPadding();
   const partner = PEOPLE[partnerSlot()];
   $("partnerName").textContent = partner.name;
   const av = $("partnerAvatar");
   av.textContent = partner.name[0];
   av.style.background = partner.color;
   $("days").textContent = "함께한 지 " + (Math.floor((Date.now()-TOGETHER_SINCE)/86400000)+1) + "일";
-  await loadAvatars();
-  await loadReactions();
-  await loadReplies();
+  await Promise.all([loadAvatars(), loadReactions(), loadReplies()]);
   await loadMessages();
   subscribe();
   scrollBottom(true);
@@ -1194,10 +1209,11 @@ function syncBarPadding(){
 // 키보드 대응: 채팅 화면 높이를 visualViewport(실제로 보이는 영역)에 맞춘다.
 // 키보드가 올라오면 메시지 영역만 줄고 입력바는 키보드 바로 위에 붙으며,
 // iOS가 페이지를 밀어 올린 만큼(offsetTop) 같이 이동해 헤더가 사라지지 않는다.
+let applyViewport = ()=>{};
 if (window.visualViewport) {
   const vv = window.visualViewport;
   let viewportRaf = 0;
-  const applyViewport = ()=>{
+  applyViewport = ()=>{
     cancelAnimationFrame(viewportRaf);
     viewportRaf = requestAnimationFrame(()=>{
       const chat = $("chat");
@@ -1210,6 +1226,13 @@ if (window.visualViewport) {
   };
   vv.addEventListener("resize", applyViewport);
   vv.addEventListener("scroll", applyViewport);
+  // 처음 열 때·앱으로 돌아올 때 높이가 옛 값으로 남아 하단 여백이
+  // 달라 보이지 않게, 보이는 영역이 바뀔 수 있는 순간마다 다시 맞춘다.
+  window.addEventListener("resize", applyViewport);
+  window.addEventListener("orientationchange", applyViewport);
+  window.addEventListener("focus", applyViewport);
+  window.addEventListener("pageshow", applyViewport);
+  document.addEventListener("visibilitychange", applyViewport);
   applyViewport();
 }
 function closePanels(){
@@ -1243,6 +1266,9 @@ function openPanel(id){
     if (p !== id) { $(p).classList.add("hidden"); $(p).classList.remove("panel-enter", "panel-leave"); }
   });
   resetPanelButtons();
+  // 카톡처럼 패널이 키보드를 대신한다. 키보드가 열린 채 패널이 겹치면
+  // 닫은 뒤에도 하단 여백이 처음과 달라 보인다.
+  if (document.activeElement === textEl) textEl.blur();
   $(id).classList.remove("hidden");
   $(id).classList.remove("panel-enter", "panel-leave");
   void $(id).offsetWidth; // 애니메이션 다시 재생
@@ -2034,6 +2060,8 @@ function notifyPartner(preview){
   if (data.session && saved && PEOPLE[saved]) {
     me = saved;
     await enterChat();
+  } else {
+    document.documentElement.classList.remove("booting");
   }
 })();
 </script>
