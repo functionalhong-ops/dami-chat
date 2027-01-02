@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
 <meta name="theme-color" content="#2aabee" />
-<meta name="build-version" content="20270102-1" />
+<meta name="build-version" content="20270102-2" />
 <title>담이랑 채팅</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg?v=2" type="image/svg+xml" />
@@ -1098,6 +1098,8 @@ textEl.addEventListener("input", ()=>{
 textEl.addEventListener("keydown", (e)=>{
   if (e.key==="Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); }
 });
+// 전송 버튼을 눌러도 입력창 포커스가 이동하지 않게 해 키보드가 닫히지 않는다
+$("send").addEventListener("pointerdown", (e)=>e.preventDefault());
 $("send").onclick = sendText;
 function newPending(fields){
   return Object.assign({
@@ -1162,6 +1164,7 @@ async function sendText(){
   textEl.style.height = "auto";
   closePanels();
   dispatchPending(newPending({ kind:"text", body, replyTo: replySnapshot() }));
+  textEl.focus({ preventScroll:true });
 }
 
 // + 더보기 메뉴·이모티콘 패널 (입력바 아래, 카톡처럼 서로 바꿔 열린다)
@@ -1358,6 +1361,7 @@ async function compressImage(file){
   } catch { return file; }
 }
 
+$("mediaSend").addEventListener("pointerdown", (e)=>e.preventDefault());
 $("mediaSend").onclick = ()=>{
   if (!pendingFile) return;
   const { file, kind, url } = pendingFile;
@@ -1369,6 +1373,7 @@ $("mediaSend").onclick = ()=>{
     kind, file, mediaUrl: url, caption, body: caption.trim() || null,
     replyTo: replySnapshot(),
   }));
+  if (keyboardOpen) textEl.focus({ preventScroll:true });
 };
 
 // ===== 답장 (chat-media 버킷 replies/ 폴더에 메시지-원본 연결 저장) =====
