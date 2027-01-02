@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
 <meta name="theme-color" content="#2aabee" />
-<meta name="build-version" content="20270102-2" />
+<meta name="build-version" content="20270102-3" />
 <title>담이랑 채팅</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg?v=2" type="image/svg+xml" />
@@ -139,7 +139,7 @@
   /* 입력바 — 카톡처럼: + 버튼, 알약 입력창(안에 이모티콘), 글 있을 때만 노란 전송 버튼 */
   #inputbar{background:var(--header)}
   /* 노치 폰: 배경은 화면 끝까지, 버튼은 홈 인디케이터 위로 */
-  .iwrap{max-width:672px;margin:0 auto;display:flex;align-items:flex-end;gap:4px;padding:8px max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+  .iwrap{max-width:672px;margin:0 auto;display:flex;align-items:flex-end;gap:4px;padding:8px max(8px,env(safe-area-inset-right)) max(6px,calc(env(safe-area-inset-bottom) - 20px)) max(8px,env(safe-area-inset-left))}
   #plusBtn{color:var(--nav-text,var(--text));transition:transform .3s cubic-bezier(.32,.72,0,1)}
   #plusBtn:active{transform:scale(.9)}
   #plusBtn.open:active{transform:rotate(45deg) scale(.9)}
@@ -157,14 +157,14 @@
   .panel-enter{overflow:hidden;animation:panelup .3s cubic-bezier(.32,.72,0,1) both}
   @keyframes paneldown{from{opacity:1;transform:translateY(0);max-height:300px}to{opacity:0;transform:translateY(14px);max-height:0}}
   .panel-leave{overflow:hidden;animation:paneldown .2s cubic-bezier(.32,.72,0,1) both}
-  #plusPanel{background:var(--header);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+  #plusPanel{background:var(--header);padding-bottom:max(0px,calc(env(safe-area-inset-bottom) - 26px));padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
   #plusPanel .pwrap{max-width:672px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:8px 4px;padding:12px 16px 20px}
   .plus-item{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0;border-radius:16px}
   .plus-item{transition:transform .15s}
   .plus-item:active{background:rgba(0,0,0,.05);transform:scale(.96)}
   .plus-item .ic{width:56px;height:56px;border-radius:50%;background:var(--input-bg);color:var(--nav-text,var(--text));display:flex;align-items:center;justify-content:center}
   .plus-item .lb{font-size:12px;color:var(--nav-text,var(--text));opacity:.8}
-  #emoji{padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+  #emoji{padding-bottom:max(0px,calc(env(safe-area-inset-bottom) - 26px));padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 
   .reaction-chip{margin-top:-10px;background:var(--surface);border-radius:999px;padding:2px 8px;font-size:15px;box-shadow:0 1px 4px rgba(0,0,0,.2);z-index:1}
   .msg.mine .reaction-chip{margin-right:8px}
@@ -191,7 +191,7 @@
   #mediaViewer img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .3s;touch-action:pinch-zoom}
   #mediaViewer img.zoomed{transform:scale(2.2)}
   #mediaViewer video{width:100%;max-height:100%}
-  #mediaViewer .mv-foot{padding:16px 20px calc(16px + env(safe-area-inset-bottom));text-align:center;color:#fff}
+  #mediaViewer .mv-foot{padding:16px 20px calc(16px + max(0px,calc(env(safe-area-inset-bottom) - 26px)));text-align:center;color:#fff}
 
   /* 테마 꾸미기 */
   .theme-preview{position:relative;overflow:hidden;border-radius:16px;padding:12px;margin-top:12px;display:flex;flex-direction:column;gap:6px}
@@ -219,7 +219,7 @@
   /* sheets */
   .overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:40}
   @media(min-width:640px){.overlay{align-items:center}}
-  .sheet{background:var(--surface);width:100%;max-width:448px;border-radius:24px 24px 0 0;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));max-height:92dvh;overflow-y:auto;overscroll-behavior:contain}
+  .sheet{background:var(--surface);width:100%;max-width:448px;border-radius:24px 24px 0 0;padding:20px;padding-bottom:calc(20px + max(0px,calc(env(safe-area-inset-bottom) - 26px)));max-height:92dvh;overflow-y:auto;overscroll-behavior:contain}
   @media(min-width:640px){.sheet{border-radius:24px}}
   .sheet h2{font-size:17px;margin:0}
   #settingsSheet .sheet,#mediaSheet .sheet{background:var(--sheet-bg,var(--surface));color:var(--sheet-text,var(--text));animation:sheetup .3s cubic-bezier(.32,.72,0,1) both}
